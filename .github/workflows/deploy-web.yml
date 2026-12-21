@@ -1,0 +1,56 @@
+name: Build & Deploy Flutter Web to Cloudflare Pages
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  deployments: write
+
+jobs:
+  build-and-deploy-web:
+    name: Build Flutter Web & Publish to Cloudflare Pages
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter (Stable)
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Install Flutter dependencies
+        run: flutter pub get
+
+      - name: Verify Dart compilation (non-blocking warnings)
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+
+      - name: Build Adaptive Flutter Web App (Release)
+        env:
+          BACKEND_API_URL: ${{ secrets.BACKEND_API_URL }}
+        run: |
+          if [ -z "$BACKEND_API_URL" ]; then
+            echo "::error::Missing BACKEND_API_URL repository secret. Add your Cloudflare Worker Shield URL in Settings -> Secrets and variables -> Actions."
+            exit 1
+          fi
+          flutter build web --release --dart-define=BACKEND_API_URL="$BACKEND_API_URL"
+
+      - name: Ensure Cloudflare Pages project exists
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          npx --yes wrangler@latest pages project create arunibakab-holistic-foundation --production-branch main || true
+
+      - name: Deploy Flutter Web to Cloudflare Pages
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          npx --yes wrangler@latest pages deploy build/web --project-name=arunibakab-holistic-foundation --branch=main
