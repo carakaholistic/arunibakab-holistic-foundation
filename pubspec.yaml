@@ -1,0 +1,28 @@
+name: arunibakab_clinic
+description: ARUNIBAKAB Holistic Healthcare Foundation — Free Adaptive Clinic Inventory, Billing & Prescription App.
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.5.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  http: ^1.2.2
+  shared_preferences: ^2.3.2
+  image_picker: ^1.1.2
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  uses-material-design: true
+  # FUTURE BRAND LOGO OPTION:
+  # When ready to add your foundation logo later:
+  # 1. Upload your logo image as: assets/brand_logo.png
+  # 2. Uncomment the 2 lines below
+  # 3. In lib/theme/app_theme.dart, set showBrandLogo = true and brandLogoAssetPath = 'assets/brand_logo.png'
+  # assets:
+  #   - assets/brand_logo.png
