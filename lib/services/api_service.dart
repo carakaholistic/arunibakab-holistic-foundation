@@ -2,11 +2,13 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import '../widgets/clinic_loading_overlay.dart';
 
+typedef JsonMap = Map<String, dynamic>;
+
 class ApiResponse {
   final bool ok;
   final String? code;
   final String? error;
-  final Map<String, dynamic> data;
+  final JsonMap data;
 
   const ApiResponse({
     required this.ok,
@@ -32,7 +34,7 @@ class ApiService {
   bool _hasCheckedStartup = false;
 
   Future<ApiResponse> _post(
-    Map<String, dynamic> body, {
+    JsonMap body, {
     bool showOverlay = true,
   }) async {
     if (!isConfigured) {
@@ -55,7 +57,7 @@ class ApiService {
             .timeout(const Duration(seconds: 30));
 
         final decoded = jsonDecode(response.body);
-        if (decoded is! Map<String, dynamic>) {
+        if (decoded is! JsonMap) {
           return const ApiResponse(
             ok: false,
             error: 'Unexpected response format from clinic backend.',
@@ -145,7 +147,7 @@ class ApiService {
   Future<ApiResponse> assignRoles({
     required String token,
     required String companyId,
-    required List> roles,
+    required List<JsonMap> roles,
   }) {
     return _post({
       'action': 'assignRoles',
