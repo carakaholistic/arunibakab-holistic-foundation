@@ -863,21 +863,8 @@ class _CompanyPairSectionState extends State<_CompanyPairSection> {
                           (_areMandatoryFieldsFilled && !_savingTile1)
                               ? _saveTile1
                               : null,
-                      icon: _savingTile1
-                          ? const SizedBox(
-                              width: 16,
-                              height: 16,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: AppColors.backgroundCream,
-                              ),
-                            )
-                          : const Icon(Icons.save_outlined, size: 18),
-                      label: Text(
-                        _savingTile1
-                            ? 'Syncing to Drive...'
-                            : 'Update Company Details',
-                      ),
+                      icon: const Icon(Icons.save_outlined, size: 18),
+                      label: const Text('Update Company Details'),
                     ),
                     // STRICT RULE: Delete Company visible ONLY to Constant Admin on saved companies
                     if (!isNew && widget.isMasterAdmin)
@@ -888,9 +875,9 @@ class _CompanyPairSectionState extends State<_CompanyPairSection> {
                           size: 18,
                           color: AppColors.danger,
                         ),
-                        label: Text(
-                          _deleting ? 'Deleting...' : 'Delete Company',
-                          style: const TextStyle(color: AppColors.danger),
+                        label: const Text(
+                          'Delete Company',
+                          style: TextStyle(color: AppColors.danger),
                         ),
                         style: OutlinedButton.styleFrom(
                           side: const BorderSide(color: AppColors.danger),
@@ -1016,19 +1003,8 @@ class _CompanyPairSectionState extends State<_CompanyPairSection> {
                   alignment: Alignment.centerRight,
                   child: ElevatedButton.icon(
                     onPressed: _savingTile2 ? null : _saveTile2Roles,
-                    icon: _savingTile2
-                        ? const SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: AppColors.backgroundCream,
-                            ),
-                          )
-                        : const Icon(Icons.group_add_outlined, size: 18),
-                    label: Text(
-                      _savingTile2 ? 'Saving Roles...' : 'Assign Role',
-                    ),
+                    icon: const Icon(Icons.group_add_outlined, size: 18),
+                    label: const Text('Assign Role'),
                   ),
                 ),
               ],
