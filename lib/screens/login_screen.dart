@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
 import '../widgets/brand_logo.dart';
+import '../widgets/clinic_loading_overlay.dart';
 
 class LoginScreen extends StatefulWidget {
   final AppState appState;
@@ -40,7 +41,7 @@ class _LoginScreenState extends State<LoginScreen> {
             SizedBox(width: 10),
             Expanded(
               child: Text(
-                'Access Restricted',
+                'Access Denied',
                 style: TextStyle(
                   color: AppColors.primaryTeal,
                   fontWeight: FontWeight.w700,
@@ -93,7 +94,9 @@ class _LoginScreenState extends State<LoginScreen> {
       _isError = false;
     });
 
-    final res = await widget.appState.requestOtp(email);
+    final res = await ClinicLoadingController.instance.run(
+      () => widget.appState.requestOtp(email),
+    );
     if (!mounted) return;
 
     setState(() => _loading = false);
@@ -138,7 +141,9 @@ class _LoginScreenState extends State<LoginScreen> {
       _isError = false;
     });
 
-    final res = await widget.appState.verifyOtpAndLogin(email, otp);
+    final res = await ClinicLoadingController.instance.run(
+      () => widget.appState.verifyOtpAndLogin(email, otp),
+    );
     if (!mounted) return;
 
     setState(() => _loading = false);
@@ -253,6 +258,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             _otpStage
                                 ? 'Verify Email OTP'
                                 : 'Sign In with Email OTP',
+                            textAlign: TextAlign.center,
                             style: const TextStyle(
                               fontSize: 18,
                               fontWeight: FontWeight.w700,
@@ -263,7 +269,8 @@ class _LoginScreenState extends State<LoginScreen> {
                           Text(
                             _otpStage
                                 ? 'Enter the 6-digit verification code sent to ${_emailController.text.trim()}.'
-                                : 'Enter your registered Email Id. to receive an automatic one-time password.',
+                                : 'Enter your registered email id. to receive a one-time password valid for 10 minutes.',
+                            textAlign: TextAlign.center,
                             style: const TextStyle(
                               fontSize: 13,
                               color: AppColors.textMuted,
@@ -291,21 +298,8 @@ class _LoginScreenState extends State<LoginScreen> {
                             const SizedBox(height: 18),
                             ElevatedButton.icon(
                               onPressed: _loading ? null : _handleSendOtp,
-                              icon: _loading
-                                  ? const SizedBox(
-                                      width: 18,
-                                      height: 18,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2.2,
-                                        color: AppColors.backgroundCream,
-                                      ),
-                                    )
-                                  : const Icon(Icons.send_rounded, size: 18),
-                              label: Text(
-                                _loading
-                                    ? 'Sending OTP...'
-                                    : 'Generate Email OTP',
-                              ),
+                              icon: const Icon(Icons.send_rounded, size: 18),
+                              label: const Text('Generate Email OTP'),
                             ),
                           ] else ...[
                             TextField(
@@ -331,24 +325,11 @@ class _LoginScreenState extends State<LoginScreen> {
                             const SizedBox(height: 18),
                             ElevatedButton.icon(
                               onPressed: _loading ? null : _handleVerifyOtp,
-                              icon: _loading
-                                  ? const SizedBox(
-                                      width: 18,
-                                      height: 18,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2.2,
-                                        color: AppColors.backgroundCream,
-                                      ),
-                                    )
-                                  : const Icon(
-                                      Icons.verified_user_outlined,
-                                      size: 18,
-                                    ),
-                              label: Text(
-                                _loading
-                                    ? 'Verifying...'
-                                    : 'Verify OTP & Open Dashboard',
+                              icon: const Icon(
+                                Icons.verified_user_outlined,
+                                size: 18,
                               ),
+                              label: const Text('Verify OTP & Open Dashboard'),
                             ),
                             const SizedBox(height: 12),
                             Row(
@@ -407,6 +388,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               ),
                               child: Text(
                                 _statusMessage!,
+                                textAlign: TextAlign.center,
                                 style: TextStyle(
                                   fontSize: 13,
                                   color: _isError
@@ -428,12 +410,21 @@ class _LoginScreenState extends State<LoginScreen> {
                                 color: AppColors.minorBrightBlue,
                               ),
                               SizedBox(width: 6),
-                              Text(
-                                'Protected by 7-Layer Shield & Google Drive Sync',
-                                style: TextStyle(
-                                  fontSize: 11.5,
-                                  color: AppColors.textMuted,
+                              Flexible(
+                                child: Text(
+                                  'Secured with DataLock Shield Protection',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    color: AppColors.textMuted,
+                                  ),
                                 ),
+                              ),
+                              SizedBox(width: 5),
+                              Icon(
+                                Icons.lock_rounded,
+                                size: 14,
+                                color: AppColors.primaryTeal,
                               ),
                             ],
                           ),
