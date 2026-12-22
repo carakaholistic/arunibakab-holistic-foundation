@@ -35,18 +35,30 @@
       height: 100vh;
       gap: 16px;
     }
-    .spinner {
-      width: 44px;
-      height: 44px;
-      border: 4px solid #E6F0E8;
-      border-top: 4px solid #4A7C59;
-      border-right: 4px solid #C89B3C;
-      border-radius: 50%;
-      animation: spin 0.9s linear infinite;
+    .popup-stage {
+      width: 96px;
+      height: 96px;
+      border-radius: 22px;
+      background-color: #E6F0E8;
+      border: 2px solid #C89B3C;
+      box-shadow: 0 8px 22px rgba(30, 53, 47, 0.12);
+      display: flex;
+      align-items: center;
+      justify-content: center;
     }
-    @keyframes spin {
-      0% { transform: rotate(0deg); }
-      100% { transform: rotate(360deg); }
+    .popup-item {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      animation: iconPop 0.3s cubic-bezier(0.22, 1.32, 0.36, 1) forwards;
+    }
+    .popup-emoji {
+      font-size: 52px;
+      line-height: 1;
+    }
+    @keyframes iconPop {
+      0% { transform: scale(0.45); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
     }
     .brand-title {
       font-weight: 700;
@@ -60,9 +72,99 @@
 </head>
 <body>
   <div id="loading-shell">
-    <div class="spinner"></div>
+    <div class="popup-stage" id="popup-stage"></div>
     <div class="brand-title">ARUNIBAKAB Holistic Healthcare Foundation</div>
   </div>
+  <script>
+    (function () {
+      var stage = document.getElementById('popup-stage');
+      if (!stage) return;
+
+      var icons = [
+        // 1. Stethoscope
+        '<svg width="62" height="62" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">' +
+          '<path d="M18 10V24C18 32 23 37 30 37C37 37 42 32 42 24V10" stroke="#1E352F" stroke-width="3.6" stroke-linecap="round"/>' +
+          '<circle cx="18" cy="10" r="3" fill="#C89B3C"/><circle cx="42" cy="10" r="3" fill="#C89B3C"/>' +
+          '<path d="M30 37V44C30 51 35 55 41 55C47 55 51 50 51 44V35" stroke="#4A7C59" stroke-width="3.6" stroke-linecap="round"/>' +
+          '<circle cx="51" cy="31" r="6" fill="#C89B3C" stroke="#1E352F" stroke-width="2.5"/>' +
+          '<circle cx="51" cy="31" r="2.2" fill="#FAF8F5"/>' +
+        '</svg>',
+
+        // 2. Khalva-yantra (Ayurvedic Mortar & Pestle)
+        '<svg width="62" height="62" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">' +
+          '<path d="M44 10L34 31" stroke="#6B7D75" stroke-width="6.5" stroke-linecap="round"/>' +
+          '<path d="M44 10L34 31" stroke="#1E352F" stroke-width="2" stroke-linecap="round"/>' +
+          '<path d="M12 29H52C52 43 43 51 32 51C21 51 12 43 12 29Z" fill="#4A7C59" stroke="#1E352F" stroke-width="2.5" stroke-linejoin="round"/>' +
+          '<rect x="21" y="51" width="22" height="5" rx="2.5" fill="#1E352F"/>' +
+          '<ellipse cx="32" cy="29" rx="20" ry="3.5" fill="#C89B3C" stroke="#1E352F" stroke-width="2"/>' +
+        '</svg>',
+
+        // 3. Doctor's White Lab Coat
+        '<svg width="62" height="62" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">' +
+          '<path d="M22 12L10 20L14 31L20 28V54H44V28L50 31L54 20L42 12L32 23L22 12Z" fill="#FFFFFF" stroke="#1E352F" stroke-width="2.4" stroke-linejoin="round"/>' +
+          '<path d="M22 12L28 28L32 23L36 28L42 12" stroke="#4A7C59" stroke-width="2.2" stroke-linejoin="round"/>' +
+          '<line x1="32" y1="23" x2="32" y2="54" stroke="#1E352F" stroke-width="2"/>' +
+          '<circle cx="29" cy="34" r="1.4" fill="#1E352F"/><circle cx="29" cy="41" r="1.4" fill="#1E352F"/>' +
+          '<rect x="22" y="42" width="7" height="7" rx="1" stroke="#4A7C59" stroke-width="1.8"/>' +
+          '<rect x="35" y="42" width="7" height="7" rx="1" stroke="#4A7C59" stroke-width="1.8"/>' +
+          '<line x1="37" y1="29" x2="41" y2="29" stroke="#C89B3C" stroke-width="2.2" stroke-linecap="round"/>' +
+        '</svg>',
+
+        // 4. Plus Sign in Green Colour
+        '<svg width="62" height="62" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">' +
+          '<rect x="24" y="10" width="16" height="44" rx="4" fill="#2E7D32"/>' +
+          '<rect x="10" y="24" width="44" height="16" rx="4" fill="#2E7D32"/>' +
+        '</svg>',
+
+        // 5. Pill Container
+        '<svg width="62" height="62" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">' +
+          '<rect x="20" y="10" width="24" height="8" rx="2.5" fill="#FFFFFF" stroke="#1E352F" stroke-width="2.2"/>' +
+          '<rect x="18" y="18" width="28" height="36" rx="6" fill="#C89B3C" stroke="#1E352F" stroke-width="2.2"/>' +
+          '<rect x="22" y="25" width="20" height="20" rx="2.5" fill="#FAF8F5"/>' +
+          '<path d="M32 29V41M26 35H38" stroke="#4A7C59" stroke-width="3" stroke-linecap="round"/>' +
+        '</svg>',
+
+        // 6. Tablet Strip
+        '<svg width="62" height="62" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">' +
+          '<rect x="14" y="8" width="36" height="48" rx="6" fill="#DCE5DF" stroke="#1E352F" stroke-width="2.2"/>' +
+          '<circle cx="25" cy="19" r="5" fill="#FFFFFF" stroke="#4A7C59" stroke-width="2"/>' +
+          '<circle cx="39" cy="19" r="5" fill="#FFFFFF" stroke="#4A7C59" stroke-width="2"/>' +
+          '<circle cx="25" cy="32" r="5" fill="#F3E7C9" stroke="#C89B3C" stroke-width="2"/>' +
+          '<circle cx="39" cy="32" r="5" fill="#F3E7C9" stroke="#C89B3C" stroke-width="2"/>' +
+          '<circle cx="25" cy="45" r="5" fill="#FFFFFF" stroke="#4A7C59" stroke-width="2"/>' +
+          '<circle cx="39" cy="45" r="5" fill="#FFFFFF" stroke="#4A7C59" stroke-width="2"/>' +
+        '</svg>',
+
+        // 7. Ayurveda Herbal Leaves & Vessel
+        '<svg width="62" height="62" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">' +
+          '<path d="M32 10C25 18 25 27 32 34C39 27 39 18 32 10Z" fill="#2E7D32" stroke="#1E352F" stroke-width="2"/>' +
+          '<path d="M16 20C15 28 21 34 30 35C29 27 24 21 16 20Z" fill="#4A7C59" stroke="#1E352F" stroke-width="2"/>' +
+          '<path d="M48 20C49 28 43 34 34 35C35 27 40 21 48 20Z" fill="#4A7C59" stroke="#1E352F" stroke-width="2"/>' +
+          '<path d="M16 37H48C47 47 41 53 32 53C23 53 17 47 16 37Z" fill="#C89B3C" stroke="#1E352F" stroke-width="2.2"/>' +
+        '</svg>'
+      ];
+
+      for (var i = icons.length - 1; i > 0; i--) {
+        var j = Math.floor(Math.random() * (i + 1));
+        var tmp = icons[i];
+        icons[i] = icons[j];
+        icons[j] = tmp;
+      }
+
+      var idx = 0;
+      function renderNext() {
+        var html = idx < icons.length
+          ? '<div class="popup-item">' + icons[idx] + '</div>'
+          : '<div class="popup-item popup-emoji">&#x1F3E5;</div>';
+        stage.innerHTML = html;
+        if (idx < icons.length) {
+          idx++;
+          setTimeout(renderNext, 380);
+        }
+      }
+      renderNext();
+    })();
+  </script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>
