@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
+import '../widgets/clinic_loading_overlay.dart';
 
 class ApiResponse {
   final bool ok;
@@ -27,7 +28,13 @@ class ApiService {
 
   static bool get isConfigured => baseUrl.trim().isNotEmpty;
 
-  Future<ApiResponse> _post(Map<String, dynamic> body) async {
+  final DateTime _initializedAt = DateTime.now();
+  bool _hasCheckedStartup = false;
+
+  Future<ApiResponse> _post(
+    Map<String, dynamic> body, {
+    bool showOverlay = true,
+  }) async {
     if (!isConfigured) {
       return const ApiResponse(
         ok: false,
@@ -36,37 +43,45 @@ class ApiService {
       );
     }
 
-    try {
-      final uri = Uri.parse(baseUrl.trim());
-      final response = await http
-          .post(
-            uri,
-            headers: const {'Content-Type': 'text/plain;charset=utf-8'},
-            body: jsonEncode(body),
-          )
-          .timeout(const Duration(seconds: 30));
+    Future<ApiResponse> execute() async {
+      try {
+        final uri = Uri.parse(baseUrl.trim());
+        final response = await http
+            .post(
+              uri,
+              headers: const {'Content-Type': 'text/plain;charset=utf-8'},
+              body: jsonEncode(body),
+            )
+            .timeout(const Duration(seconds: 30));
 
-      final decoded = jsonDecode(response.body);
-      if (decoded is! Map<String, dynamic>) {
+        final decoded = jsonDecode(response.body);
+        if (decoded is! Map<String, dynamic>) {
+          return const ApiResponse(
+            ok: false,
+            error: 'Unexpected response format from clinic backend.',
+          );
+        }
+
+        return ApiResponse(
+          ok: decoded['ok'] == true,
+          code: decoded['code']?.toString(),
+          error: decoded['error']?.toString(),
+          data: decoded,
+        );
+      } catch (_) {
         return const ApiResponse(
           ok: false,
-          error: 'Unexpected response format from clinic backend.',
+          error:
+              'Unable to connect to the clinic cloud server. Please check your internet connection and Cloudflare Shield ALLOWED_ORIGINS.',
         );
       }
-
-      return ApiResponse(
-        ok: decoded['ok'] == true,
-        code: decoded['code']?.toString(),
-        error: decoded['error']?.toString(),
-        data: decoded,
-      );
-    } catch (_) {
-      return const ApiResponse(
-        ok: false,
-        error:
-            'Unable to connect to the clinic cloud server. Please check your internet connection and Cloudflare Shield ALLOWED_ORIGINS.',
-      );
     }
+
+    if (!showOverlay) {
+      return execute();
+    }
+
+    return ClinicLoadingController.instance.run(execute);
   }
 
   Future<ApiResponse> sendOtp(String email) {
@@ -84,11 +99,18 @@ class ApiService {
     });
   }
 
-  Future<ApiResponse> getSessionData(String token) {
-    return _post({
-      'action': 'getSessionData',
-      'token': token,
-    });
+  Future<ApiResponse> getSessionData(String token, {bool? showOverlay}) {
+    final isStartupCall = !_hasCheckedStartup &&
+        DateTime.now().difference(_initializedAt) < const Duration(seconds: 3);
+    _hasCheckedStartup = true;
+
+    return _post(
+      {
+        'action': 'getSessionData',
+        'token': token,
+      },
+      showOverlay: showOverlay ?? !isStartupCall,
+    );
   }
 
   Future<ApiResponse> saveCompany({
@@ -123,7 +145,7 @@ class ApiService {
   Future<ApiResponse> assignRoles({
     required String token,
     required String companyId,
-    required List<Map<String, dynamic>> roles,
+    required List> roles,
   }) {
     return _post({
       'action': 'assignRoles',
