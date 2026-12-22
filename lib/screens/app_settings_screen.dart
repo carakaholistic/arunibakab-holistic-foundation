@@ -134,9 +134,9 @@ class AppSettingsScreen extends StatelessWidget {
                         size: 18,
                         color: AppColors.backgroundCream,
                       ),
-                      label: Text(
-                        appState.syncing ? 'Syncing...' : 'Sync Drive Now',
-                        style: const TextStyle(color: AppColors.backgroundCream),
+                      label: const Text(
+                        'Sync Drive Now',
+                        style: TextStyle(color: AppColors.backgroundCream),
                       ),
                       style: OutlinedButton.styleFrom(
                         side: const BorderSide(color: AppColors.mutedGold),
