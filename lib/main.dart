@@ -3,6 +3,7 @@ import 'screens/dashboard_shell.dart';
 import 'screens/login_screen.dart';
 import 'state/app_state.dart';
 import 'theme/app_theme.dart';
+import 'widgets/clinic_loading_overlay.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -18,6 +19,7 @@ class ArunibakabApp extends StatefulWidget {
 
 class _ArunibakabAppState extends State<ArunibakabApp> {
   final AppState _appState = AppState();
+  bool _startupSequenceDone = false;
 
   @override
   void initState() {
@@ -37,28 +39,22 @@ class _ArunibakabAppState extends State<ArunibakabApp> {
       title: AppBrand.fullName,
       debugShowCheckedModeBanner: false,
       theme: AppTheme.build(),
+      builder: (context, child) {
+        return ClinicLoadingOverlayHost(
+          child: child ?? const SizedBox.shrink(),
+        );
+      },
       home: AnimatedBuilder(
         animation: _appState,
         builder: (context, _) {
-          if (_appState.initializing) {
-            return const Scaffold(
-              backgroundColor: AppColors.backgroundCream,
-              body: Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    CircularProgressIndicator(color: AppColors.primaryTeal),
-                    SizedBox(height: 14),
-                    Text(
-                      AppBrand.fullName,
-                      style: TextStyle(
-                        color: AppColors.primaryTeal,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+          if (_appState.initializing || !_startupSequenceDone) {
+            return ClinicStartupLoader(
+              isAppReady: !_appState.initializing,
+              onComplete: () {
+                if (mounted && !_startupSequenceDone) {
+                  setState(() => _startupSequenceDone = true);
+                }
+              },
             );
           }
 
