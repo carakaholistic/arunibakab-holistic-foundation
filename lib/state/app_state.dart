@@ -423,10 +423,13 @@ class AppState extends ChangeNotifier {
 
     final rawList =
         (data['companies'] is List) ? (data['companies'] as List) : const [];
-    _companies = rawList
-        .whereType>()
-        .map(CompanyModel.fromJson)
-        .toList();
+    final List<CompanyModel> parsedCompanies = [];
+    for (final item in rawList) {
+      if (item is Map<String, dynamic>) {
+        parsedCompanies.add(CompanyModel.fromJson(item));
+      }
+    }
+    _companies = parsedCompanies;
 
     if (_companies.isEmpty) {
       _activeCompanyId = null;
