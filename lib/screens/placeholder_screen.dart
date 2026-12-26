@@ -19,17 +19,13 @@ class PlaceholderWorkspaceScreen extends StatelessWidget {
     final activeCompany = appState.activeCompany;
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(18, 16, 18, 32),
+      padding: AppLayout.pagePadding,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-            decoration: BoxDecoration(
-              color: AppColors.surfaceSage,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: AppColors.mutedGold, width: 1.2),
-            ),
+            decoration: AppDecorations.accentCard(),
             child: Row(
               children: [
                 const Icon(
@@ -72,10 +68,10 @@ class PlaceholderWorkspaceScreen extends StatelessWidget {
           Container(
             constraints: const BoxConstraints(minHeight: 360),
             padding: const EdgeInsets.all(32),
-            decoration: BoxDecoration(
-              color: AppColors.surfaceSage.withValues(alpha: 0.55),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: AppColors.cardBorder, width: 1.2),
+            decoration: AppDecorations.subtleCard(
+              radius: AppLayout.radiusCardLg,
+              alpha: 0.55,
+              borderWidth: 1.2,
             ),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
