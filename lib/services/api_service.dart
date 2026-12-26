@@ -115,6 +115,16 @@ class ApiService {
     );
   }
 
+  Future<ApiResponse> touchSession(String token) {
+    return _post(
+      {
+        'action': 'touchSession',
+        'token': token,
+      },
+      showOverlay: false,
+    );
+  }
+
   Future<ApiResponse> saveCompany({
     required String token,
     String? id,
@@ -168,10 +178,13 @@ class ApiService {
     });
   }
 
-  Future<ApiResponse> logout(String token) {
-    return _post({
-      'action': 'logout',
-      'token': token,
-    });
+  Future<ApiResponse> logout(String token, {bool showOverlay = true}) {
+    return _post(
+      {
+        'action': 'logout',
+        'token': token,
+      },
+      showOverlay: showOverlay,
+    );
   }
 }
