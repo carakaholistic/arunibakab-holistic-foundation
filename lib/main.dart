@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'screens/dashboard_shell.dart';
 import 'screens/login_screen.dart';
 import 'state/app_state.dart';
@@ -17,20 +18,39 @@ class ArunibakabApp extends StatefulWidget {
   State<ArunibakabApp> createState() => _ArunibakabAppState();
 }
 
-class _ArunibakabAppState extends State<ArunibakabApp> {
+class _ArunibakabAppState extends State<ArunibakabApp>
+    with WidgetsBindingObserver {
   final AppState _appState = AppState();
   bool _startupSequenceDone = false;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    HardwareKeyboard.instance.addHandler(_handleKeyEvent);
     _appState.initialize();
   }
 
   @override
   void dispose() {
+    HardwareKeyboard.instance.removeHandler(_handleKeyEvent);
+    WidgetsBinding.instance.removeObserver(this);
     _appState.dispose();
     super.dispose();
+  }
+
+  bool _handleKeyEvent(KeyEvent event) {
+    if (event is KeyDownEvent) {
+      _appState.recordUserActivity();
+    }
+    return false;
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _appState.handleAppResumed();
+    }
   }
 
   @override
@@ -40,8 +60,13 @@ class _ArunibakabAppState extends State<ArunibakabApp> {
       debugShowCheckedModeBanner: false,
       theme: AppTheme.build(),
       builder: (context, child) {
-        return ClinicLoadingOverlayHost(
-          child: child ?? const SizedBox.shrink(),
+        return Listener(
+          behavior: HitTestBehavior.translucent,
+          onPointerDown: (_) => _appState.recordUserActivity(),
+          onPointerSignal: (_) => _appState.recordUserActivity(),
+          child: ClinicLoadingOverlayHost(
+            child: child ?? const SizedBox.shrink(),
+          ),
         );
       },
       home: AnimatedBuilder(
