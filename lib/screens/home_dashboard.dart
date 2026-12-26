@@ -25,14 +25,15 @@ class _HomeDashboardState extends State<HomeDashboard> {
   @override
   Widget build(BuildContext context) {
     final activeCompany = widget.appState.activeCompany;
-    final isWide = MediaQuery.of(context).size.width >= 980;
+    final isWide =
+        MediaQuery.of(context).size.width >= AppLayout.dashboardWideBreakpoint;
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(18, 14, 18, 28),
+      padding: AppLayout.dashboardPadding,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Sub-header Quick Action Row (matching screenshot search + action pills)
+          // Sub-header Quick Action Row
           _buildQuickActionRow(isWide),
           const SizedBox(height: 16),
 
@@ -74,10 +75,10 @@ class _HomeDashboardState extends State<HomeDashboard> {
   Widget _buildQuickActionRow(bool isWide) {
     final searchField = Container(
       height: 44,
-      decoration: BoxDecoration(
+      decoration: AppDecorations.standardCard(
+        radius: AppLayout.radiusMd,
         color: AppColors.white,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: AppColors.cardBorder),
+        borderWidth: 1.0,
       ),
       child: TextField(
         controller: _searchController,
@@ -139,14 +140,16 @@ class _HomeDashboardState extends State<HomeDashboard> {
         Tooltip(
           message: 'Automatic Google Drive Sync Active',
           child: InkWell(
-            onTap: () => widget.appState.syncNow(),
-            borderRadius: BorderRadius.circular(20),
+            onTap: widget.appState.syncing
+                ? null
+                : () => widget.appState.syncNow(),
+            borderRadius: BorderRadius.circular(AppLayout.radiusPill),
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-              decoration: BoxDecoration(
+              decoration: AppDecorations.pillContainer(
                 color: AppColors.surfaceSage,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: AppColors.cardBorder),
+                borderColor: AppColors.cardBorder,
+                borderWidth: 1.0,
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
@@ -160,9 +163,9 @@ class _HomeDashboardState extends State<HomeDashboard> {
                     ),
                   ),
                   const SizedBox(width: 6),
-                  Text(
-                    widget.appState.syncing ? 'Syncing...' : 'Drive Synced',
-                    style: const TextStyle(
+                  const Text(
+                    'Drive Synced',
+                    style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
                       color: AppColors.textDark,
@@ -178,11 +181,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
 
     return Container(
       padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: AppColors.surfaceSage.withValues(alpha: 0.65),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.cardBorder),
-      ),
+      decoration: AppDecorations.subtleCard(),
       child: isWide
           ? Row(
               children: [
@@ -205,11 +204,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
   Widget _buildFirstCompanyBanner() {
     return Container(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.surfaceSage,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.mutedGold, width: 1.4),
-      ),
+      decoration: AppDecorations.accentCard(borderWidth: 1.4),
       child: Wrap(
         alignment: WrapAlignment.spaceBetween,
         crossAxisAlignment: WrapCrossAlignment.center,
@@ -258,7 +253,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
         // Top 2 KPI Cards (Total Receivable & Total Payable)
         LayoutBuilder(
           builder: (context, constraints) {
-            final twoCol = constraints.maxWidth >= 520;
+            final twoCol = constraints.maxWidth >= AppLayout.kpiTwoColBreakpoint;
             final receivableCard = _buildKpiCard(
               title: 'Total Receivable',
               amount: '₹ 0',
@@ -298,12 +293,8 @@ class _HomeDashboardState extends State<HomeDashboard> {
 
         // Total Sale Trend Chart Card
         Container(
-          padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
-            color: AppColors.surfaceSage,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: AppColors.cardBorder, width: 1.2),
-          ),
+          padding: AppLayout.cardPaddingLg,
+          decoration: AppDecorations.standardCard(),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -334,11 +325,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
                   ),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 12),
-                    decoration: BoxDecoration(
-                      color: AppColors.backgroundCream,
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: AppColors.mutedGold),
-                    ),
+                    decoration: AppDecorations.pillContainer(borderWidth: 1.0),
                     child: DropdownButtonHideUnderline(
                       child: DropdownButton<String>(
                         value: _selectedRange,
@@ -380,10 +367,10 @@ class _HomeDashboardState extends State<HomeDashboard> {
               Container(
                 height: 240,
                 padding: const EdgeInsets.fromLTRB(8, 12, 12, 8),
-                decoration: BoxDecoration(
+                decoration: AppDecorations.standardCard(
+                  radius: AppLayout.radiusMd,
                   color: AppColors.backgroundCream,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: AppColors.cardBorder),
+                  borderWidth: 1.0,
                 ),
                 child: CustomPaint(
                   size: const Size(double.infinity, 220),
@@ -426,12 +413,8 @@ class _HomeDashboardState extends State<HomeDashboard> {
     required Color iconColor,
   }) {
     return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: AppColors.surfaceSage,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.cardBorder, width: 1.2),
-      ),
+      padding: AppLayout.cardPadding,
+      decoration: AppDecorations.standardCard(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -483,13 +466,9 @@ class _HomeDashboardState extends State<HomeDashboard> {
   Widget _buildRightWidgetsColumn() {
     final activeCompany = widget.appState.activeCompany;
     return Container(
-      padding: const EdgeInsets.all(20),
+      padding: AppLayout.cardPaddingLg,
       constraints: const BoxConstraints(minHeight: 458),
-      decoration: BoxDecoration(
-        color: AppColors.surfaceSage,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.cardBorder, width: 1.2),
-      ),
+      decoration: AppDecorations.standardCard(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
@@ -497,10 +476,10 @@ class _HomeDashboardState extends State<HomeDashboard> {
           Container(
             width: double.infinity,
             padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
+            decoration: AppDecorations.accentCard(
+              radius: AppLayout.radiusMd,
               color: AppColors.backgroundCream,
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: AppColors.mutedGold),
+              borderWidth: 1.0,
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -541,7 +520,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
           ),
           const SizedBox(height: 36),
 
-          // Empty Clinic Widget Illustration (matching screenshot right panel)
+          // Empty Clinic Widget Illustration
           Container(
             width: 116,
             height: 116,
@@ -597,10 +576,10 @@ class _HomeDashboardState extends State<HomeDashboard> {
   Widget _widgetChip(String label) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(
+      decoration: AppDecorations.standardCard(
+        radius: 16,
         color: AppColors.backgroundCream,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.cardBorder),
+        borderWidth: 1.0,
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -649,7 +628,11 @@ class _EmptySalesChartPainter extends CustomPainter {
     final yLabels = ['1.0', '0.8', '0.6', '0.4', '0.2', '0'];
     for (int i = 0; i < yLabels.length; i++) {
       final y = topPad + (chartH * i / (yLabels.length - 1));
-      canvas.drawLine(Offset(leftPad, y), Offset(leftPad + chartW, y), gridPaint);
+      canvas.drawLine(
+        Offset(leftPad, y),
+        Offset(leftPad + chartW, y),
+        gridPaint,
+      );
 
       final tp = TextPainter(
         text: TextSpan(
@@ -682,7 +665,7 @@ class _EmptySalesChartPainter extends CustomPainter {
       tp.paint(canvas, Offset(x - tp.width / 2, baseY + 6));
     }
 
-    // Callout badge on baseline (mirroring screenshot tooltip in teal & gold)
+    // Callout badge on baseline
     final dotX = leftPad + chartW * 0.35;
     final dotPaint = Paint()..color = AppColors.mutedGold;
     canvas.drawCircle(Offset(dotX, baseY), 5, dotPaint);
