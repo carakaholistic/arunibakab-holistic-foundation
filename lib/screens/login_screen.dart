@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
-import '../widgets/brand_logo.dart';
 import '../widgets/clinic_loading_overlay.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -53,10 +52,9 @@ class _LoginScreenState extends State<LoginScreen> {
         ),
         content: Container(
           padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: AppColors.surfaceSage,
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: AppColors.mutedGold),
+          decoration: AppDecorations.accentCard(
+            radius: AppLayout.radiusMd,
+            borderWidth: 1.0,
           ),
           child: Text(
             message,
@@ -183,20 +181,11 @@ class _LoginScreenState extends State<LoginScreen> {
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(20),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 460),
+              constraints: const BoxConstraints(
+                maxWidth: AppLayout.loginCardMaxWidth,
+              ),
               child: Container(
-                decoration: BoxDecoration(
-                  color: AppColors.backgroundCream,
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: AppColors.mutedGold, width: 1.8),
-                  boxShadow: [
-                    BoxShadow(
-                      color: AppColors.deepTeal.withValues(alpha: 0.12),
-                      blurRadius: 24,
-                      offset: const Offset(0, 10),
-                    ),
-                  ],
-                ),
+                decoration: AppDecorations.loginCard(),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -207,18 +196,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         horizontal: 24,
                         vertical: 22,
                       ),
-                      decoration: const BoxDecoration(
-                        color: AppColors.primaryTeal,
-                        borderRadius: BorderRadius.vertical(
-                          top: Radius.circular(16),
-                        ),
-                        border: Border(
-                          bottom: BorderSide(
-                            color: AppColors.mutedGold,
-                            width: 2.5,
-                          ),
-                        ),
-                      ),
+                      decoration: AppDecorations.bannerHeader(),
                       child: const Column(
                         children: [
                           BrandLogoSlot(
@@ -237,7 +215,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           ),
                           SizedBox(height: 5),
                           Text(
-                            'Clinic Inventory, Billing & Prescription Suite',
+                            AppBrand.tagline,
                             textAlign: TextAlign.center,
                             style: TextStyle(
                               color: AppColors.softGold,
@@ -375,16 +353,15 @@ class _LoginScreenState extends State<LoginScreen> {
                             const SizedBox(height: 14),
                             Container(
                               padding: const EdgeInsets.all(12),
-                              decoration: BoxDecoration(
+                              decoration: AppDecorations.standardCard(
+                                radius: AppLayout.radiusSm,
                                 color: _isError
                                     ? AppColors.danger.withValues(alpha: 0.08)
                                     : AppColors.surfaceSage,
-                                borderRadius: BorderRadius.circular(8),
-                                border: Border.all(
-                                  color: _isError
-                                      ? AppColors.danger
-                                      : AppColors.primaryTeal,
-                                ),
+                                borderColor: _isError
+                                    ? AppColors.danger
+                                    : AppColors.primaryTeal,
+                                borderWidth: 1.0,
                               ),
                               child: Text(
                                 _statusMessage!,
@@ -412,7 +389,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               SizedBox(width: 6),
                               Flexible(
                                 child: Text(
-                                  'Secured with DataLock Shield Protection',
+                                  AppBrand.securityFooterText,
                                   textAlign: TextAlign.center,
                                   style: TextStyle(
                                     fontSize: 11.5,
