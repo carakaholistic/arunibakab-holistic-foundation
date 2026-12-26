@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import '../models/models.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
-import '../widgets/brand_logo.dart';
 import 'app_settings_screen.dart';
 import 'company_screen.dart';
 import 'home_dashboard.dart';
@@ -23,7 +22,7 @@ class _DashboardShellState extends State<DashboardShell> {
   @override
   Widget build(BuildContext context) {
     final screenWidth = MediaQuery.of(context).size.width;
-    final isDesktop = screenWidth >= 900;
+    final isDesktop = screenWidth >= AppLayout.desktopBreakpoint;
 
     return Scaffold(
       key: _scaffoldKey,
@@ -40,7 +39,10 @@ class _DashboardShellState extends State<DashboardShell> {
         child: Column(
           children: [
             // Top Floating Bar (Strict Criterion 2 Layout)
-            _buildTopFloatingBar(isDesktop: isDesktop, screenWidth: screenWidth),
+            _buildTopFloatingBar(
+              isDesktop: isDesktop,
+              screenWidth: screenWidth,
+            ),
 
             // Body: Persistent Scrollable Left Sidebar (Desktop) + Main Workspace
             Expanded(
@@ -49,7 +51,7 @@ class _DashboardShellState extends State<DashboardShell> {
                 children: [
                   if (isDesktop)
                     SizedBox(
-                      width: 248,
+                      width: AppLayout.sidebarWidth,
                       child: _buildSidebarContent(closeDrawerOnTap: false),
                     ),
                   Expanded(
@@ -72,23 +74,12 @@ class _DashboardShellState extends State<DashboardShell> {
     required double screenWidth,
   }) {
     final current = widget.appState.currentRoute;
-    final compactBrand = screenWidth < 760;
+    final compactBrand = screenWidth < AppLayout.compactBrandBreakpoint;
 
     return Container(
       margin: const EdgeInsets.fromLTRB(10, 8, 10, 6),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: AppColors.surfaceSage,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.mutedGold, width: 1.4),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.deepTeal.withValues(alpha: 0.08),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
-          ),
-        ],
-      ),
+      decoration: AppDecorations.topBarCard(),
       child: Row(
         children: [
           // TOP-LEFT: Mobile drawer button + Company + App Settings
@@ -129,11 +120,7 @@ class _DashboardShellState extends State<DashboardShell> {
           // CENTER: Prominent Clickable Back & Forward Navigation Arrows
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-            decoration: BoxDecoration(
-              color: AppColors.backgroundCream,
-              borderRadius: BorderRadius.circular(24),
-              border: Border.all(color: AppColors.mutedGold, width: 1.2),
-            ),
+            decoration: AppDecorations.pillContainer(),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -200,16 +187,14 @@ class _DashboardShellState extends State<DashboardShell> {
   }) {
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(AppLayout.radiusSm),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
-        decoration: BoxDecoration(
+        decoration: AppDecorations.standardCard(
+          radius: AppLayout.radiusSm,
           color: active ? AppColors.primaryTeal : AppColors.backgroundCream,
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(
-            color: active ? AppColors.mutedGold : AppColors.cardBorder,
-            width: 1.1,
-          ),
+          borderColor: active ? AppColors.mutedGold : AppColors.cardBorder,
+          borderWidth: 1.1,
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -244,7 +229,7 @@ class _DashboardShellState extends State<DashboardShell> {
       message: tooltip,
       child: InkWell(
         onTap: enabled ? onPressed : null,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(AppLayout.radiusModal),
         child: Container(
           width: 34,
           height: 30,
@@ -252,7 +237,7 @@ class _DashboardShellState extends State<DashboardShell> {
             color: enabled
                 ? AppColors.primaryTeal
                 : AppColors.surfaceSage.withValues(alpha: 0.6),
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(AppLayout.radiusModal),
           ),
           child: Icon(
             icon,
@@ -303,12 +288,11 @@ class _DashboardShellState extends State<DashboardShell> {
                 if (companies.isNotEmpty)
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10),
-                    decoration: BoxDecoration(
+                    decoration: AppDecorations.standardCard(
+                      radius: AppLayout.radiusSm,
                       color: AppColors.deepTeal,
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(
-                        color: AppColors.mutedGold.withValues(alpha: 0.7),
-                      ),
+                      borderColor: AppColors.mutedGold.withValues(alpha: 0.7),
+                      borderWidth: 1.0,
                     ),
                     child: DropdownButtonHideUnderline(
                       child: DropdownButton<String>(
@@ -347,12 +331,11 @@ class _DashboardShellState extends State<DashboardShell> {
                 else
                   Container(
                     padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
+                    decoration: AppDecorations.standardCard(
+                      radius: AppLayout.radiusSm,
                       color: AppColors.deepTeal,
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(
-                        color: AppColors.mutedGold.withValues(alpha: 0.45),
-                      ),
+                      borderColor: AppColors.mutedGold.withValues(alpha: 0.45),
+                      borderWidth: 1.0,
                     ),
                     child: const Text(
                       'No Company Registered',
@@ -372,7 +355,6 @@ class _DashboardShellState extends State<DashboardShell> {
             child: ListView(
               padding: const EdgeInsets.symmetric(vertical: 8),
               children: [
-                // Dashboard Home Entry (matching screenshot's Home entry)
                 _sidebarLeafItem(
                   label: 'Dashboard',
                   icon: Icons.home_outlined,
@@ -544,7 +526,7 @@ class _DashboardShellState extends State<DashboardShell> {
                     ),
                     decoration: BoxDecoration(
                       color: AppColors.mutedGold,
-                      borderRadius: BorderRadius.circular(10),
+                      borderRadius: BorderRadius.circular(AppLayout.radiusMd),
                     ),
                     child: const Text(
                       'Admin',
@@ -573,14 +555,14 @@ class _DashboardShellState extends State<DashboardShell> {
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
       child: Material(
         color: selected ? AppColors.primaryTeal : Colors.transparent,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(AppLayout.radiusSm),
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(AppLayout.radiusSm),
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(AppLayout.radiusSm),
               border: selected
                   ? const Border(
                       left: BorderSide(color: AppColors.mutedGold, width: 3),
