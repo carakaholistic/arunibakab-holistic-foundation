@@ -13,7 +13,29 @@ class HomeDashboard extends StatefulWidget {
 }
 
 class _HomeDashboardState extends State<HomeDashboard> {
+  static const List<String> _metricOptions = [
+    'Total Sale',
+    'Total Purchase',
+    'Total Prescriptions',
+    'Total Expenses',
+    'Net Profit / Loss',
+  ];
+
+  static const List<String> _timeRanges = [
+    'This Week',
+    'This Month',
+    'Last Month',
+    'This Quarter',
+    'This Year',
+    'Last Year',
+    'Custom',
+  ];
+
+  String _selectedMetric = 'Total Sale';
   String _selectedRange = 'This Month';
+  DateTime _customFrom = DateTime.now().subtract(const Duration(days: 30));
+  DateTime _customTo = DateTime.now();
+
   final TextEditingController _searchController = TextEditingController();
 
   @override
@@ -22,59 +44,199 @@ class _HomeDashboardState extends State<HomeDashboard> {
     super.dispose();
   }
 
+  Future<void> _openCustomRangeDialog() async {
+    final result = await showDialog<DateTimeRange>(
+      context: context,
+      builder: (ctx) => _DualCalendarRangeDialog(
+        initialFrom: _customFrom,
+        initialTo: _customTo,
+      ),
+    );
+    if (result != null && mounted) {
+      setState(() {
+        _customFrom = result.start;
+        _customTo = result.end;
+        _selectedRange = 'Custom';
+      });
+    }
+  }
+
+  String _shortDate(DateTime dt) {
+    const months = [
+      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+    ];
+    return '${dt.day} ${months[dt.month - 1]}';
+  }
+
+  List<String> _buildXAxisLabels() {
+    final now = DateTime.now();
+    switch (_selectedRange) {
+      case 'This Week':
+        final monday = now.subtract(Duration(days: now.weekday - 1));
+        return List.generate(7, (i) => _shortDate(monday.add(Duration(days: i))));
+      case 'This Month':
+        final lastDay = DateTime(now.year, now.month + 1, 0).day;
+        final pts = [1, 7, 13, 19, 25, lastDay];
+        return pts.map((d) => _shortDate(DateTime(now.year, now.month, d))).toList();
+      case 'Last Month':
+        final firstPrev = DateTime(now.year, now.month - 1, 1);
+        final lastDay = DateTime(firstPrev.year, firstPrev.month + 1, 0).day;
+        final pts = [1, 7, 13, 19, 25, lastDay];
+        return pts
+            .map((d) => _shortDate(DateTime(firstPrev.year, firstPrev.month, d)))
+            .toList();
+      case 'This Quarter':
+        final qStartMonth = ((now.month - 1) ~/ 3) * 3 + 1;
+        const months = [
+          'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+          'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+        ];
+        return [
+          '1 ${months[qStartMonth - 1]}',
+          '15 ${months[qStartMonth - 1]}',
+          '1 ${months[qStartMonth]}',
+          '15 ${months[qStartMonth]}',
+          '1 ${months[qStartMonth + 1]}',
+          'End ${months[qStartMonth + 1]}',
+        ];
+      case 'This Year':
+      case 'Last Year':
+        return const ['Jan', 'Mar', 'May', 'Jul', 'Sep', 'Nov', 'Dec'];
+      case 'Custom':
+        final totalDays = _customTo.difference(_customFrom).inDays;
+        if (totalDays <= 0) {
+          return [_shortDate(_customFrom), _shortDate(_customTo)];
+        }
+        const segments = 5;
+        return List.generate(segments + 1, (i) {
+          final offset = (totalDays * i / segments).round();
+          return _shortDate(_customFrom.add(Duration(days: offset)));
+        });
+      default:
+        return const ['1', '7', '14', '21', '28', '31'];
+    }
+  }
+
+  List<double> _currentSeriesValues(int count) {
+    // Ready for Phase 2 live company database values per selected metric
+    return List<double>.filled(count, 0.0);
+  }
+
+  Color _metricLineColor() {
+    switch (_selectedMetric) {
+      case 'Total Purchase':
+        return AppColors.mutedGold;
+      case 'Total Prescriptions':
+        return AppColors.deepTeal;
+      case 'Total Expenses':
+        return AppColors.danger;
+      default:
+        return AppColors.primaryTeal;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final activeCompany = widget.appState.activeCompany;
-    final isWide =
-        MediaQuery.of(context).size.width >= AppLayout.dashboardWideBreakpoint;
+    final showFirstCompanyBanner =
+        activeCompany == null && widget.appState.isMasterAdmin;
 
-    return SingleChildScrollView(
-      padding: AppLayout.dashboardPadding,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // Sub-header Quick Action Row
-          _buildQuickActionRow(isWide),
-          const SizedBox(height: 16),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // Laptop/Desktop fit-to-screen adaptive mode with zero scrolling (Prompt 4a)
+        final bool isDesktopFit =
+            constraints.maxWidth >= 600 && constraints.maxHeight >= 300;
 
-          if (activeCompany == null && widget.appState.isMasterAdmin) ...[
-            _buildFirstCompanyBanner(),
-            const SizedBox(height: 16),
-          ],
-
-          // Asymmetric 2-Column Main Workspace on Desktop, Stacked on Mobile
-          if (isWide)
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  flex: 68,
-                  child: _buildLeftMetricsColumn(),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  flex: 32,
-                  child: _buildRightWidgetsColumn(),
-                ),
-              ],
-            )
-          else
-            Column(
+        if (!isDesktopFit) {
+          return SingleChildScrollView(
+            padding: AppLayout.dashboardPadding,
+            child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _buildLeftMetricsColumn(),
-                const SizedBox(height: 16),
-                _buildRightWidgetsColumn(),
+                _buildQuickActionRow(isDesktopFit: false, scale: 1.0),
+                const SizedBox(height: 14),
+                if (showFirstCompanyBanner) ...[
+                  _buildFirstCompanyBanner(scale: 1.0),
+                  const SizedBox(height: 14),
+                ],
+                _buildKpiPair(scale: 1.0, twoCol: constraints.maxWidth >= 480),
+                const SizedBox(height: 14),
+                SizedBox(
+                  height: 310,
+                  child: _buildMetricGraphCard(scale: 1.0),
+                ),
+                const SizedBox(height: 14),
+                SizedBox(
+                  height: 220,
+                  child: _buildRightWidgetsColumn(scale: 1.0),
+                ),
               ],
             ),
-        ],
-      ),
+          );
+        }
+
+        // Dynamic zoom-adaptive scale factor based on both height and width
+        final double hScale = (constraints.maxHeight / 660.0).clamp(0.56, 1.12);
+        final double wScale = (constraints.maxWidth / 1040.0).clamp(0.62, 1.12);
+        final double scale = hScale < wScale ? hScale : wScale;
+        final double gap = (14.0 * scale).clamp(6.0, 16.0);
+        final double padH = (16.0 * scale).clamp(8.0, 18.0);
+        final double padV = (12.0 * scale).clamp(6.0, 14.0);
+
+        return Padding(
+          padding: EdgeInsets.fromLTRB(padH, padV, padH, padV),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _buildQuickActionRow(isDesktopFit: true, scale: scale),
+              SizedBox(height: gap),
+              if (showFirstCompanyBanner) ...[
+                _buildFirstCompanyBanner(scale: scale),
+                SizedBox(height: gap),
+              ],
+              Expanded(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(
+                      flex: 68,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          _buildKpiPair(scale: scale, twoCol: true),
+                          SizedBox(height: gap),
+                          Expanded(child: _buildMetricGraphCard(scale: scale)),
+                        ],
+                      ),
+                    ),
+                    SizedBox(width: gap),
+                    Expanded(
+                      flex: 32,
+                      child: _buildRightWidgetsColumn(scale: scale),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 
-  Widget _buildQuickActionRow(bool isWide) {
+  Widget _buildQuickActionRow({
+    required bool isDesktopFit,
+    required double scale,
+  }) {
+    final double barHeight = (42.0 * scale).clamp(30.0, 44.0);
+    final double fontSize = (13.0 * scale).clamp(10.0, 13.5);
+    final double iconSize = (17.0 * scale).clamp(13.0, 18.0);
+    final double btnPadH = (14.0 * scale).clamp(8.0, 16.0);
+    final double btnPadV = (10.0 * scale).clamp(5.0, 12.0);
+
     final searchField = Container(
-      height: 44,
+      height: barHeight,
       decoration: AppDecorations.standardCard(
         radius: AppLayout.radiusMd,
         color: AppColors.white,
@@ -82,112 +244,147 @@ class _HomeDashboardState extends State<HomeDashboard> {
       ),
       child: TextField(
         controller: _searchController,
-        decoration: const InputDecoration(
+        style: TextStyle(fontSize: fontSize, color: AppColors.textDark),
+        decoration: InputDecoration(
           hintText: 'Search Transactions, Invoices, Prescriptions...',
-          prefixIcon: Icon(Icons.search_rounded, color: AppColors.primaryTeal),
+          hintStyle: TextStyle(
+            fontSize: fontSize,
+            color: AppColors.textMuted.withValues(alpha: 0.65),
+          ),
+          prefixIcon: Icon(
+            Icons.search_rounded,
+            size: iconSize + 2,
+            color: AppColors.primaryTeal,
+          ),
+          isDense: true,
           border: InputBorder.none,
           enabledBorder: InputBorder.none,
           focusedBorder: InputBorder.none,
-          contentPadding: EdgeInsets.symmetric(vertical: 11),
+          contentPadding: EdgeInsets.symmetric(
+            vertical: (barHeight - fontSize - 8).clamp(4.0, 12.0) / 2,
+          ),
         ),
       ),
     );
 
-    final actionButtons = Wrap(
-      spacing: 10,
-      runSpacing: 8,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
-        ElevatedButton.icon(
-          onPressed: () => widget.appState.navigateTo(AppRouteId.salesInvoice),
-          icon: const Icon(Icons.add_rounded, size: 18),
-          label: const Text('Add Sale'),
-          style: ElevatedButton.styleFrom(
-            backgroundColor: AppColors.primaryTeal,
-            foregroundColor: AppColors.backgroundCream,
-            shape: const StadiumBorder(
-              side: BorderSide(color: AppColors.mutedGold, width: 1.1),
-            ),
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-          ),
+    final addSaleBtn = ElevatedButton.icon(
+      onPressed: () => widget.appState.navigateTo(AppRouteId.salesInvoice),
+      icon: Icon(Icons.add_rounded, size: iconSize),
+      label: Text('Add Sale', style: TextStyle(fontSize: fontSize)),
+      style: ElevatedButton.styleFrom(
+        backgroundColor: AppColors.primaryTeal,
+        foregroundColor: AppColors.backgroundCream,
+        shape: const StadiumBorder(
+          side: BorderSide(color: AppColors.mutedGold, width: 1.1),
         ),
-        ElevatedButton.icon(
-          onPressed: () =>
-              widget.appState.navigateTo(AppRouteId.purchasesBills),
-          icon: const Icon(Icons.add_shopping_cart_rounded, size: 17),
-          label: const Text('Add Purchase'),
-          style: ElevatedButton.styleFrom(
-            backgroundColor: AppColors.deepTeal,
-            foregroundColor: AppColors.backgroundCream,
-            shape: const StadiumBorder(
-              side: BorderSide(color: AppColors.mutedGold, width: 1.1),
-            ),
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-          ),
-        ),
-        OutlinedButton.icon(
-          onPressed: () => widget.appState.navigateTo(AppRouteId.prescription),
-          icon: const Icon(Icons.edit_note_rounded, size: 18),
-          label: const Text('Prescription'),
-          style: OutlinedButton.styleFrom(
-            foregroundColor: AppColors.primaryTeal,
-            backgroundColor: AppColors.surfaceSage,
-            shape: const StadiumBorder(),
-            side: const BorderSide(color: AppColors.mutedGold, width: 1.1),
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          ),
-        ),
-        Tooltip(
-          message: 'Automatic Google Drive Sync Active',
-          child: InkWell(
-            onTap: widget.appState.syncing
-                ? null
-                : () => widget.appState.syncNow(),
-            borderRadius: BorderRadius.circular(AppLayout.radiusPill),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-              decoration: AppDecorations.pillContainer(
-                color: AppColors.surfaceSage,
-                borderColor: AppColors.cardBorder,
-                borderWidth: 1.0,
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    width: 8,
-                    height: 8,
-                    decoration: const BoxDecoration(
-                      color: AppColors.minorBrightBlue,
-                      shape: BoxShape.circle,
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  const Text(
-                    'Drive Synced',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.textDark,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ],
+        padding: EdgeInsets.symmetric(horizontal: btnPadH, vertical: btnPadV),
+        minimumSize: Size.zero,
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      ),
     );
 
+    final labelPrintBtn = ElevatedButton.icon(
+      onPressed: () => widget.appState.navigateTo(AppRouteId.labelPrint),
+      icon: Icon(Icons.qr_code_2_rounded, size: iconSize),
+      label: Text('Label Print', style: TextStyle(fontSize: fontSize)),
+      style: ElevatedButton.styleFrom(
+        backgroundColor: AppColors.deepTeal,
+        foregroundColor: AppColors.backgroundCream,
+        shape: const StadiumBorder(
+          side: BorderSide(color: AppColors.mutedGold, width: 1.1),
+        ),
+        padding: EdgeInsets.symmetric(horizontal: btnPadH, vertical: btnPadV),
+        minimumSize: Size.zero,
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      ),
+    );
+
+    final prescriptionBtn = OutlinedButton.icon(
+      onPressed: () => widget.appState.navigateTo(AppRouteId.prescription),
+      icon: Icon(Icons.edit_note_rounded, size: iconSize),
+      label: Text('Prescription', style: TextStyle(fontSize: fontSize)),
+      style: OutlinedButton.styleFrom(
+        foregroundColor: AppColors.primaryTeal,
+        backgroundColor: AppColors.surfaceSage,
+        shape: const StadiumBorder(),
+        side: const BorderSide(color: AppColors.mutedGold, width: 1.1),
+        padding: EdgeInsets.symmetric(horizontal: btnPadH, vertical: btnPadV),
+        minimumSize: Size.zero,
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      ),
+    );
+
+    final syncDriveBtn = Tooltip(
+      message: 'Sync Google Drive Database Now',
+      child: InkWell(
+        onTap: widget.appState.syncing ? null : () => widget.appState.syncNow(),
+        borderRadius: BorderRadius.circular(AppLayout.radiusPill),
+        child: Container(
+          padding: EdgeInsets.symmetric(
+            horizontal: (11.0 * scale).clamp(7.0, 12.0),
+            vertical: (8.0 * scale).clamp(5.0, 9.0),
+          ),
+          decoration: AppDecorations.pillContainer(
+            color: AppColors.surfaceSage,
+            borderColor: AppColors.cardBorder,
+            borderWidth: 1.0,
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: (8.0 * scale).clamp(6.0, 8.0),
+                height: (8.0 * scale).clamp(6.0, 8.0),
+                decoration: const BoxDecoration(
+                  color: AppColors.minorBrightBlue,
+                  shape: BoxShape.circle,
+                ),
+              ),
+              SizedBox(width: (6.0 * scale).clamp(4.0, 6.0)),
+              Text(
+                'Sync Drive Now',
+                style: TextStyle(
+                  fontSize: (12.0 * scale).clamp(9.5, 12.5),
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textDark,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    final double innerPad = (10.0 * scale).clamp(6.0, 12.0);
+    final double btnGap = (8.0 * scale).clamp(5.0, 10.0);
+
     return Container(
-      padding: const EdgeInsets.all(12),
+      padding: EdgeInsets.all(innerPad),
       decoration: AppDecorations.subtleCard(),
-      child: isWide
+      child: isDesktopFit
           ? Row(
               children: [
-                Expanded(child: searchField),
-                const SizedBox(width: 14),
-                actionButtons,
+                Expanded(flex: 4, child: searchField),
+                SizedBox(width: (12.0 * scale).clamp(6.0, 14.0)),
+                Flexible(
+                  flex: 6,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerRight,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        addSaleBtn,
+                        SizedBox(width: btnGap),
+                        labelPrintBtn,
+                        SizedBox(width: btnGap),
+                        prescriptionBtn,
+                        SizedBox(width: btnGap),
+                        syncDriveBtn,
+                      ],
+                    ),
+                  ),
+                ),
               ],
             )
           : Column(
@@ -195,211 +392,119 @@ class _HomeDashboardState extends State<HomeDashboard> {
               children: [
                 searchField,
                 const SizedBox(height: 10),
-                actionButtons,
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    addSaleBtn,
+                    labelPrintBtn,
+                    prescriptionBtn,
+                    syncDriveBtn,
+                  ],
+                ),
               ],
             ),
     );
   }
 
-  Widget _buildFirstCompanyBanner() {
+  Widget _buildFirstCompanyBanner({required double scale}) {
+    final pad = (12.0 * scale).clamp(8.0, 16.0);
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: EdgeInsets.all(pad),
       decoration: AppDecorations.accentCard(borderWidth: 1.4),
-      child: Wrap(
-        alignment: WrapAlignment.spaceBetween,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: 12,
-        runSpacing: 10,
+      child: Row(
         children: [
-          const Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Icons.business_center_rounded, color: AppColors.primaryTeal),
-              SizedBox(width: 10),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Welcome, Admin — Set Up Your First Clinic / Company',
-                    style: TextStyle(
-                      fontWeight: FontWeight.w700,
-                      fontSize: 14.5,
-                      color: AppColors.textDark,
-                    ),
-                  ),
-                  SizedBox(height: 2),
-                  Text(
-                    'Register your Business Name to initialize its isolated Google Drive database and assign up to 4 staff roles.',
-                    style: TextStyle(fontSize: 12.5, color: AppColors.textMuted),
-                  ),
-                ],
-              ),
-            ],
+          Icon(
+            Icons.business_center_rounded,
+            color: AppColors.primaryTeal,
+            size: (22.0 * scale).clamp(16.0, 24.0),
           ),
+          SizedBox(width: (10.0 * scale).clamp(6.0, 10.0)),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'Welcome, Admin — Set Up Your First Clinic / Company',
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: (13.5 * scale).clamp(10.5, 14.5),
+                    color: AppColors.textDark,
+                  ),
+                ),
+                Text(
+                  'Register your Business Name to initialize its isolated Google Drive database.',
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: (11.5 * scale).clamp(9.5, 12.5),
+                    color: AppColors.textMuted,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
           ElevatedButton.icon(
             onPressed: () => widget.appState.navigateTo(AppRouteId.company),
-            icon: const Icon(Icons.add_business_rounded, size: 18),
-            label: const Text('Open Company Setup'),
+            icon: Icon(
+              Icons.add_business_rounded,
+              size: (16.0 * scale).clamp(13.0, 18.0),
+            ),
+            label: Text(
+              'Open Company Setup',
+              style: TextStyle(fontSize: (12.5 * scale).clamp(10.0, 13.5)),
+            ),
+            style: ElevatedButton.styleFrom(
+              padding: EdgeInsets.symmetric(
+                horizontal: (14.0 * scale).clamp(8.0, 16.0),
+                vertical: (10.0 * scale).clamp(6.0, 12.0),
+              ),
+              minimumSize: Size.zero,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildLeftMetricsColumn() {
+  Widget _buildKpiPair({required double scale, required bool twoCol}) {
+    final receivableCard = _buildKpiCard(
+      title: 'Total Receivable',
+      amount: '₹ 0',
+      subtitle: 'You don\'t have any receivables as of now.',
+      icon: Icons.south_rounded,
+      iconBg: AppColors.primaryTeal.withValues(alpha: 0.14),
+      iconColor: AppColors.primaryTeal,
+      scale: scale,
+    );
+    final payableCard = _buildKpiCard(
+      title: 'Total Payable',
+      amount: '₹ 0',
+      subtitle: 'You don\'t have any payables as of now.',
+      icon: Icons.north_rounded,
+      iconBg: AppColors.mutedGold.withValues(alpha: 0.22),
+      iconColor: AppColors.mutedGold,
+      scale: scale,
+    );
+
+    if (twoCol) {
+      return Row(
+        children: [
+          Expanded(child: receivableCard),
+          SizedBox(width: (14.0 * scale).clamp(8.0, 14.0)),
+          Expanded(child: payableCard),
+        ],
+      );
+    }
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Top 2 KPI Cards (Total Receivable & Total Payable)
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final twoCol = constraints.maxWidth >= AppLayout.kpiTwoColBreakpoint;
-            final receivableCard = _buildKpiCard(
-              title: 'Total Receivable',
-              amount: '₹ 0',
-              subtitle: 'You don\'t have any receivables as of now.',
-              icon: Icons.south_rounded,
-              iconBg: AppColors.primaryTeal.withValues(alpha: 0.14),
-              iconColor: AppColors.primaryTeal,
-            );
-            final payableCard = _buildKpiCard(
-              title: 'Total Payable',
-              amount: '₹ 0',
-              subtitle: 'You don\'t have any payables as of now.',
-              icon: Icons.north_rounded,
-              iconBg: AppColors.mutedGold.withValues(alpha: 0.22),
-              iconColor: AppColors.mutedGold,
-            );
-
-            if (twoCol) {
-              return Row(
-                children: [
-                  Expanded(child: receivableCard),
-                  const SizedBox(width: 14),
-                  Expanded(child: payableCard),
-                ],
-              );
-            }
-            return Column(
-              children: [
-                receivableCard,
-                const SizedBox(height: 12),
-                payableCard,
-              ],
-            );
-          },
-        ),
-        const SizedBox(height: 14),
-
-        // Total Sale Trend Chart Card
-        Container(
-          padding: AppLayout.cardPaddingLg,
-          decoration: AppDecorations.standardCard(),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Total Sale',
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.textMuted,
-                        ),
-                      ),
-                      SizedBox(height: 4),
-                      Text(
-                        '₹ 0',
-                        style: TextStyle(
-                          fontSize: 26,
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.textDark,
-                        ),
-                      ),
-                    ],
-                  ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    decoration: AppDecorations.pillContainer(borderWidth: 1.0),
-                    child: DropdownButtonHideUnderline(
-                      child: DropdownButton<String>(
-                        value: _selectedRange,
-                        dropdownColor: AppColors.backgroundCream,
-                        icon: const Icon(
-                          Icons.keyboard_arrow_down_rounded,
-                          color: AppColors.primaryTeal,
-                        ),
-                        style: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.textDark,
-                        ),
-                        items: const [
-                          DropdownMenuItem(
-                            value: 'This Month',
-                            child: Text('This Month'),
-                          ),
-                          DropdownMenuItem(
-                            value: 'Last 3 Months',
-                            child: Text('Last 3 Months'),
-                          ),
-                          DropdownMenuItem(
-                            value: 'This Financial Year',
-                            child: Text('This Financial Year'),
-                          ),
-                        ],
-                        onChanged: (val) {
-                          if (val != null) {
-                            setState(() => _selectedRange = val);
-                          }
-                        },
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 22),
-              Container(
-                height: 240,
-                padding: const EdgeInsets.fromLTRB(8, 12, 12, 8),
-                decoration: AppDecorations.standardCard(
-                  radius: AppLayout.radiusMd,
-                  color: AppColors.backgroundCream,
-                  borderWidth: 1.0,
-                ),
-                child: CustomPaint(
-                  size: const Size(double.infinity, 220),
-                  painter: _EmptySalesChartPainter(),
-                ),
-              ),
-              const SizedBox(height: 10),
-              const Row(
-                children: [
-                  Icon(
-                    Icons.info_outline_rounded,
-                    size: 14,
-                    color: AppColors.minorBrightBlue,
-                  ),
-                  SizedBox(width: 6),
-                  Expanded(
-                    child: Text(
-                      'Live sales chart will populate automatically once Sales Invoice & Inventory modules are enabled in Phase 2.',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: AppColors.textMuted,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
+        receivableCard,
+        const SizedBox(height: 12),
+        payableCard,
       ],
     );
   }
@@ -411,50 +516,68 @@ class _HomeDashboardState extends State<HomeDashboard> {
     required IconData icon,
     required Color iconBg,
     required Color iconColor,
+    required double scale,
   }) {
+    final pad = (16.0 * scale).clamp(8.0, 18.0);
+    final circleSize = (36.0 * scale).clamp(24.0, 38.0);
+
     return Container(
-      padding: AppLayout.cardPadding,
+      padding: EdgeInsets.all(pad),
       decoration: AppDecorations.standardCard(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
         children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                title,
-                style: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.textMuted,
+              Flexible(
+                child: Text(
+                  title,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: (13.5 * scale).clamp(10.5, 14.0),
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textMuted,
+                  ),
                 ),
               ),
               Container(
-                width: 38,
-                height: 38,
+                width: circleSize,
+                height: circleSize,
                 decoration: BoxDecoration(
                   color: iconBg,
                   shape: BoxShape.circle,
                   border: Border.all(color: iconColor.withValues(alpha: 0.4)),
                 ),
-                child: Icon(icon, color: iconColor, size: 20),
+                child: Icon(
+                  icon,
+                  color: iconColor,
+                  size: (19.0 * scale).clamp(13.0, 20.0),
+                ),
               ),
             ],
           ),
-          const SizedBox(height: 8),
-          Text(
-            amount,
-            style: const TextStyle(
-              fontSize: 26,
-              fontWeight: FontWeight.w800,
-              color: AppColors.textDark,
+          SizedBox(height: (6.0 * scale).clamp(2.0, 8.0)),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              amount,
+              style: TextStyle(
+                fontSize: (24.0 * scale).clamp(16.0, 26.0),
+                fontWeight: FontWeight.w800,
+                color: AppColors.textDark,
+              ),
             ),
           ),
-          const SizedBox(height: 6),
+          SizedBox(height: (4.0 * scale).clamp(2.0, 6.0)),
           Text(
             subtitle,
-            style: const TextStyle(
-              fontSize: 12.5,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: (12.0 * scale).clamp(9.5, 12.5),
               color: AppColors.textMuted,
             ),
           ),
@@ -463,235 +586,222 @@ class _HomeDashboardState extends State<HomeDashboard> {
     );
   }
 
-  Widget _buildRightWidgetsColumn() {
-    final activeCompany = widget.appState.activeCompany;
+  Widget _buildMetricGraphCard({required double scale}) {
+    final pad = (16.0 * scale).clamp(9.0, 20.0);
+    final ddFont = (13.0 * scale).clamp(10.0, 14.0);
+    final xLabels = _buildXAxisLabels();
+    final values = _currentSeriesValues(xLabels.length);
+    final isCountMetric = _selectedMetric == 'Total Prescriptions';
+
     return Container(
-      padding: AppLayout.cardPaddingLg,
-      constraints: const BoxConstraints(minHeight: 458),
+      padding: EdgeInsets.all(pad),
       decoration: AppDecorations.standardCard(),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Active Company Status Pill
+          // Prompt 4d & 4e: Metric dropdown + Time Range dropdown (no extra text)
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Flexible(
+                child: Container(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: (12.0 * scale).clamp(8.0, 12.0),
+                  ),
+                  decoration: AppDecorations.pillContainer(
+                    borderColor: AppColors.mutedGold,
+                    borderWidth: 1.1,
+                  ),
+                  child: DropdownButtonHideUnderline(
+                    child: DropdownButton<String>(
+                      value: _selectedMetric,
+                      isDense: true,
+                      dropdownColor: AppColors.backgroundCream,
+                      icon: Icon(
+                        Icons.keyboard_arrow_down_rounded,
+                        color: AppColors.primaryTeal,
+                        size: (20.0 * scale).clamp(15.0, 22.0),
+                      ),
+                      style: TextStyle(
+                        fontSize: ddFont,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textDark,
+                      ),
+                      items: _metricOptions
+                          .map(
+                            (metric) => DropdownMenuItem<String>(
+                              value: metric,
+                              child: Text(metric),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: (val) {
+                        if (val != null) {
+                          setState(() => _selectedMetric = val);
+                        }
+                      },
+                    ),
+                  ),
+                ),
+              ),
+              SizedBox(width: (8.0 * scale).clamp(4.0, 10.0)),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (_selectedRange == 'Custom') ...[
+                    InkWell(
+                      onTap: _openCustomRangeDialog,
+                      borderRadius: BorderRadius.circular(AppLayout.radiusPill),
+                      child: Container(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: (10.0 * scale).clamp(6.0, 10.0),
+                          vertical: (6.0 * scale).clamp(4.0, 6.0),
+                        ),
+                        decoration: AppDecorations.pillContainer(
+                          color: AppColors.backgroundCream,
+                          borderColor: AppColors.cardBorder,
+                          borderWidth: 1.0,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.calendar_today_rounded,
+                              size: (12.0 * scale).clamp(10.0, 13.0),
+                              color: AppColors.primaryTeal,
+                            ),
+                            const SizedBox(width: 5),
+                            Text(
+                              '${_shortDate(_customFrom)} – ${_shortDate(_customTo)}',
+                              style: TextStyle(
+                                fontSize: (11.5 * scale).clamp(9.0, 12.0),
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.textDark,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    SizedBox(width: (6.0 * scale).clamp(4.0, 8.0)),
+                  ],
+                  Container(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: (12.0 * scale).clamp(8.0, 12.0),
+                    ),
+                    decoration: AppDecorations.pillContainer(borderWidth: 1.0),
+                    child: DropdownButtonHideUnderline(
+                      child: DropdownButton<String>(
+                        value: _selectedRange,
+                        isDense: true,
+                        dropdownColor: AppColors.backgroundCream,
+                        icon: Icon(
+                          Icons.keyboard_arrow_down_rounded,
+                          color: AppColors.primaryTeal,
+                          size: (20.0 * scale).clamp(15.0, 22.0),
+                        ),
+                        style: TextStyle(
+                          fontSize: ddFont,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.textDark,
+                        ),
+                        items: _timeRanges
+                            .map(
+                              (range) => DropdownMenuItem<String>(
+                                value: range,
+                                child: Text(range),
+                              ),
+                            )
+                            .toList(),
+                        onChanged: (val) {
+                          if (val == null) return;
+                          if (val == 'Custom') {
+                            _openCustomRangeDialog();
+                          } else {
+                            setState(() => _selectedRange = val);
+                          }
+                        },
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          SizedBox(height: (12.0 * scale).clamp(6.0, 16.0)),
+
+          // Line Graph Canvas filling exact remaining space
+          Expanded(
+            child: Container(
+              padding: EdgeInsets.fromLTRB(
+                (8.0 * scale).clamp(4.0, 10.0),
+                (10.0 * scale).clamp(6.0, 12.0),
+                (12.0 * scale).clamp(6.0, 14.0),
+                (8.0 * scale).clamp(4.0, 10.0),
+              ),
+              decoration: AppDecorations.standardCard(
+                radius: AppLayout.radiusMd,
+                color: AppColors.backgroundCream,
+                borderWidth: 1.0,
+              ),
+              child: CustomPaint(
+                size: Size.infinite,
+                painter: _MetricLineChartPainter(
+                  xLabels: xLabels,
+                  values: values,
+                  lineColor: _metricLineColor(),
+                  isCountMetric: isCountMetric,
+                  fontSize: (10.5 * scale).clamp(8.5, 11.0),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildRightWidgetsColumn({required double scale}) {
+    final activeCompany = widget.appState.activeCompany;
+    final isAdmin = widget.appState.isMasterAdmin;
+    final String companyLabel = activeCompany?.businessName ?? 'No Company';
+    final String roleLabel = isAdmin
+        ? 'Admin'
+        : (activeCompany?.userRole ?? '');
+    final pad = (16.0 * scale).clamp(10.0, 20.0);
+
+    return Container(
+      padding: EdgeInsets.all(pad),
+      decoration: AppDecorations.standardCard(),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // Prompt 4b: Company Name + Role Badge side-by-side
           Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(12),
+            padding: EdgeInsets.symmetric(
+              horizontal: (12.0 * scale).clamp(8.0, 14.0),
+              vertical: (10.0 * scale).clamp(6.0, 12.0),
+            ),
             decoration: AppDecorations.accentCard(
               radius: AppLayout.radiusMd,
               color: AppColors.backgroundCream,
               borderWidth: 1.0,
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            child: Row(
               children: [
-                Row(
-                  children: [
-                    const Icon(
-                      Icons.local_hospital_outlined,
-                      size: 16,
-                      color: AppColors.primaryTeal,
+                Expanded(
+                  child: Text(
+                    companyLabel,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: (14.0 * scale).clamp(11.0, 15.0),
+                      color: AppColors.textDark,
                     ),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text(
-                        activeCompany?.businessName ?? 'No Company Selected',
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w700,
-                          fontSize: 13.5,
-                          color: AppColors.textDark,
-                        ),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  activeCompany != null
-                      ? 'Role: ${activeCompany.userRole} • Isolated Drive DB Ready'
-                      : 'Open Company menu to register your clinic.',
-                  style: const TextStyle(
-                    fontSize: 11.5,
-                    color: AppColors.textMuted,
                   ),
                 ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 36),
-
-          // Empty Clinic Widget Illustration
-          Container(
-            width: 116,
-            height: 116,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: AppColors.backgroundCream,
-              border: Border.all(color: AppColors.mutedGold, width: 2),
-            ),
-            child: const Icon(
-              Icons.storefront_outlined,
-              size: 54,
-              color: AppColors.primaryTeal,
-            ),
-          ),
-          const SizedBox(height: 18),
-          const Text(
-            'Clinic Widgets Ready',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w700,
-              color: AppColors.textDark,
-            ),
-          ),
-          const SizedBox(height: 8),
-          const Text(
-            'Phase 2 widgets for Low-Stock QR Alerts, Handwritten Prescription Queue, Medicine Label Print, and WhatsApp Billing will dock right here.',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 12.5,
-              color: AppColors.textMuted,
-              height: 1.45,
-            ),
-          ),
-          const SizedBox(height: 22),
-
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            alignment: WrapAlignment.center,
-            children: [
-              _widgetChip('QR Inventory'),
-              _widgetChip('OCR Prescription'),
-              _widgetChip('WhatsApp Invoice'),
-              _widgetChip('Label Print'),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _widgetChip(String label) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: AppDecorations.standardCard(
-        radius: 16,
-        color: AppColors.backgroundCream,
-        borderWidth: 1.0,
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 6,
-            height: 6,
-            decoration: const BoxDecoration(
-              color: AppColors.mutedGold,
-              shape: BoxShape.circle,
-            ),
-          ),
-          const SizedBox(width: 6),
-          Text(
-            label,
-            style: const TextStyle(
-              fontSize: 11.5,
-              fontWeight: FontWeight.w600,
-              color: AppColors.textDark,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _EmptySalesChartPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final gridPaint = Paint()
-      ..color = AppColors.cardBorder.withValues(alpha: 0.7)
-      ..strokeWidth = 1;
-
-    final axisPaint = Paint()
-      ..color = AppColors.primaryTeal
-      ..strokeWidth = 2;
-
-    const leftPad = 36.0;
-    const bottomPad = 26.0;
-    const topPad = 14.0;
-    final chartW = size.width - leftPad - 10;
-    final chartH = size.height - bottomPad - topPad;
-
-    // Horizontal grid lines & Y labels
-    final yLabels = ['1.0', '0.8', '0.6', '0.4', '0.2', '0'];
-    for (int i = 0; i < yLabels.length; i++) {
-      final y = topPad + (chartH * i / (yLabels.length - 1));
-      canvas.drawLine(
-        Offset(leftPad, y),
-        Offset(leftPad + chartW, y),
-        gridPaint,
-      );
-
-      final tp = TextPainter(
-        text: TextSpan(
-          text: yLabels[i],
-          style: const TextStyle(fontSize: 10.5, color: AppColors.textMuted),
-        ),
-        textDirection: TextDirection.ltr,
-      )..layout();
-      tp.paint(canvas, Offset(leftPad - tp.width - 8, y - tp.height / 2));
-    }
-
-    // Baseline in Primary Teal + subtle gold highlight dot
-    final baseY = topPad + chartH;
-    canvas.drawLine(
-      Offset(leftPad, baseY),
-      Offset(leftPad + chartW, baseY),
-      axisPaint,
-    );
-
-    final xLabels = ['1 Dec', '7 Dec', '14 Dec', '21 Dec', '28 Dec', '31 Dec'];
-    for (int i = 0; i < xLabels.length; i++) {
-      final x = leftPad + (chartW * i / (xLabels.length - 1));
-      final tp = TextPainter(
-        text: TextSpan(
-          text: xLabels[i],
-          style: const TextStyle(fontSize: 10.5, color: AppColors.textMuted),
-        ),
-        textDirection: TextDirection.ltr,
-      )..layout();
-      tp.paint(canvas, Offset(x - tp.width / 2, baseY + 6));
-    }
-
-    // Callout badge on baseline
-    final dotX = leftPad + chartW * 0.35;
-    final dotPaint = Paint()..color = AppColors.mutedGold;
-    canvas.drawCircle(Offset(dotX, baseY), 5, dotPaint);
-
-    final badgeRect = RRect.fromRectAndRadius(
-      Rect.fromLTWH(dotX - 30, baseY - 46, 60, 34),
-      const Radius.circular(6),
-    );
-    canvas.drawRRect(badgeRect, Paint()..color = AppColors.primaryTeal);
-
-    final badgeText = TextPainter(
-      text: const TextSpan(
-        text: 'Today\n₹ 0',
-        style: TextStyle(
-          fontSize: 10,
-          fontWeight: FontWeight.w700,
-          color: AppColors.backgroundCream,
-          height: 1.25,
-        ),
-      ),
-      textAlign: TextAlign.center,
-      textDirection: TextDirection.ltr,
-    )..layout(minWidth: 60);
-    badgeText.paint(canvas, Offset(dotX - 30, baseY - 42));
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
-}
+                if (roleLabel.isNotEmpty) ...[
+                  const SizedBox(width: 8),
+                  Container(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: (9.0 * scale).clamp(6.0, 10.0),
