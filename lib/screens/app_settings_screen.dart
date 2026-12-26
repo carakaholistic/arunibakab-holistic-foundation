@@ -15,17 +15,17 @@ class AppSettingsScreen extends StatelessWidget {
     final syncTime = appState.lastSyncedAt;
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(18, 16, 18, 32),
+      padding: AppLayout.pagePadding,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           // Top Header of App Settings — Displays Company Name + "Admin" Badge for Admin login
           Container(
-            padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(
+            padding: AppLayout.cardPadding,
+            decoration: AppDecorations.accentCard(
+              radius: AppLayout.radiusCardLg,
               color: AppColors.primaryTeal,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: AppColors.mutedGold, width: 1.8),
+              borderWidth: 1.8,
             ),
             child: Wrap(
               alignment: WrapAlignment.spaceBetween,
@@ -160,11 +160,10 @@ class AppSettingsScreen extends StatelessWidget {
 
           // Cloud Sync & Security Summary Card
           Container(
-            padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(
-              color: AppColors.surfaceSage,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: AppColors.cardBorder),
+            padding: AppLayout.cardPadding,
+            decoration: AppDecorations.standardCard(
+              radius: AppLayout.radiusCard,
+              borderWidth: 1.0,
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -208,11 +207,7 @@ class AppSettingsScreen extends StatelessWidget {
           // Blank Upcoming Phase 2 Settings Area
           Container(
             padding: const EdgeInsets.all(28),
-            decoration: BoxDecoration(
-              color: AppColors.surfaceSage.withValues(alpha: 0.65),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: AppColors.cardBorder),
-            ),
+            decoration: AppDecorations.subtleCard(),
             child: const Column(
               children: [
                 Icon(
