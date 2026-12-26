@@ -305,20 +305,9 @@ class _ClinicPopupAnimatorState extends State<_ClinicPopupAnimator>
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: 96,
-      height: 96,
-      decoration: BoxDecoration(
-        color: AppColors.surfaceSage,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: AppColors.mutedGold, width: 2),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.deepTeal.withValues(alpha: 0.18),
-            blurRadius: 20,
-            offset: const Offset(0, 8),
-          ),
-        ],
-      ),
+      width: AppLayout.loaderBoxSize,
+      height: AppLayout.loaderBoxSize,
+      decoration: AppDecorations.loaderCard(),
       child: Center(
         child: FadeTransition(
           opacity: _fadeAnim,
