@@ -61,6 +61,15 @@ class _HomeDashboardState extends State<HomeDashboard> {
     }
   }
 
+  void _onAddWidgetPressed() {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Custom clinic widgets will be added in Phase 2.'),
+        backgroundColor: AppColors.primaryTeal,
+      ),
+    );
+  }
+
   String _shortDate(DateTime dt) {
     const months = [
       'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
@@ -765,9 +774,8 @@ class _HomeDashboardState extends State<HomeDashboard> {
     final activeCompany = widget.appState.activeCompany;
     final isAdmin = widget.appState.isMasterAdmin;
     final String companyLabel = activeCompany?.businessName ?? 'No Company';
-    final String roleLabel = isAdmin
-        ? 'Admin'
-        : (activeCompany?.userRole ?? '');
+    final String roleLabel =
+        isAdmin ? 'Admin' : (activeCompany?.userRole ?? '');
     final pad = (16.0 * scale).clamp(10.0, 20.0);
 
     return Container(
@@ -805,3 +813,417 @@ class _HomeDashboardState extends State<HomeDashboard> {
                   Container(
                     padding: EdgeInsets.symmetric(
                       horizontal: (9.0 * scale).clamp(6.0, 10.0),
+                      vertical: (4.0 * scale).clamp(2.0, 5.0),
+                    ),
+                    decoration: BoxDecoration(
+                      color: isAdmin
+                          ? AppColors.mutedGold
+                          : AppColors.primaryTeal,
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Text(
+                      roleLabel,
+                      style: TextStyle(
+                        fontSize: (11.5 * scale).clamp(9.0, 12.0),
+                        fontWeight: FontWeight.w800,
+                        color: isAdmin
+                            ? AppColors.deepTeal
+                            : AppColors.backgroundCream,
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          SizedBox(height: (14.0 * scale).clamp(8.0, 16.0)),
+
+          // Prompt 4b: "Add Widget of your choice" + "+" button (no other texts)
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Add Widget of your choice',
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: (13.0 * scale).clamp(10.5, 14.0),
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textDark,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Tooltip(
+                message: 'Add Widget',
+                child: InkWell(
+                  onTap: _onAddWidgetPressed,
+                  borderRadius: BorderRadius.circular(20),
+                  child: Container(
+                    width: (30.0 * scale).clamp(24.0, 32.0),
+                    height: (30.0 * scale).clamp(24.0, 32.0),
+                    decoration: BoxDecoration(
+                      color: AppColors.primaryTeal,
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: AppColors.mutedGold,
+                        width: 1.4,
+                      ),
+                    ),
+                    child: Icon(
+                      Icons.add_rounded,
+                      size: (19.0 * scale).clamp(15.0, 20.0),
+                      color: AppColors.backgroundCream,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Line graph painter for the selected Dashboard metric & time range (Prompt 4e)
+class _MetricLineChartPainter extends CustomPainter {
+  final List<String> xLabels;
+  final List<double> values;
+  final Color lineColor;
+  final bool isCountMetric;
+  final double fontSize;
+
+  const _MetricLineChartPainter({
+    required this.xLabels,
+    required this.values,
+    required this.lineColor,
+    required this.isCountMetric,
+    required this.fontSize,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.width <= 40 || size.height <= 40) return;
+
+    final gridPaint = Paint()
+      ..color = AppColors.cardBorder.withValues(alpha: 0.7)
+      ..strokeWidth = 1;
+
+    final axisPaint = Paint()
+      ..color = AppColors.textMuted.withValues(alpha: 0.5)
+      ..strokeWidth = 1.2;
+
+    final linePaint = Paint()
+      ..color = lineColor
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.4
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+
+    final pointFill = Paint()..color = AppColors.backgroundCream;
+    final pointBorder = Paint()
+      ..color = lineColor
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.2;
+
+    double maxVal = 0.0;
+    for (final v in values) {
+      if (v > maxVal) maxVal = v;
+    }
+    final double yMax = maxVal > 0 ? maxVal : (isCountMetric ? 10.0 : 100.0);
+
+    final double leftPad = (fontSize * 3.8).clamp(32.0, 48.0);
+    final double bottomPad = (fontSize * 2.3).clamp(20.0, 28.0);
+    const double topPad = 12.0;
+    const double rightPad = 12.0;
+
+    final double chartW = size.width - leftPad - rightPad;
+    final double chartH = size.height - bottomPad - topPad;
+    if (chartW <= 10 || chartH <= 10) return;
+
+    // Horizontal grid lines & Y-axis labels
+    const int ySteps = 5;
+    for (int i = 0; i <= ySteps; i++) {
+      final double ratio = i / ySteps;
+      final double y = topPad + chartH * ratio;
+      canvas.drawLine(
+        Offset(leftPad, y),
+        Offset(leftPad + chartW, y),
+        gridPaint,
+      );
+
+      final double labelVal = yMax * (1.0 - ratio);
+      final String labelStr = isCountMetric
+          ? labelVal.round().toString()
+          : (labelVal == 0 ? '0' : '₹${labelVal.round()}');
+
+      final tp = TextPainter(
+        text: TextSpan(
+          text: labelStr,
+          style: TextStyle(fontSize: fontSize, color: AppColors.textMuted),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      tp.paint(canvas, Offset(leftPad - tp.width - 6, y - tp.height / 2));
+    }
+
+    // X-axis baseline
+    final double baseY = topPad + chartH;
+    canvas.drawLine(
+      Offset(leftPad, baseY),
+      Offset(leftPad + chartW, baseY),
+      axisPaint,
+    );
+
+    if (xLabels.isEmpty) return;
+
+    final int count = xLabels.length;
+    final List<Offset> points = [];
+
+    for (int i = 0; i < count; i++) {
+      final double x = count == 1
+          ? leftPad + chartW / 2
+          : leftPad + (chartW * i / (count - 1));
+      final double val = i < values.length ? values[i] : 0.0;
+      final double clampedRatio = (val / yMax).clamp(0.0, 1.0);
+      final double y = baseY - (chartH * clampedRatio);
+      points.add(Offset(x, y));
+
+      final tp = TextPainter(
+        text: TextSpan(
+          text: xLabels[i],
+          style: TextStyle(fontSize: fontSize, color: AppColors.textMuted),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      final double textX = (x - tp.width / 2).clamp(
+        leftPad - 4,
+        size.width - tp.width - 2,
+      );
+      tp.paint(canvas, Offset(textX, baseY + 6));
+    }
+
+    // Draw connecting line path
+    if (points.length >= 2) {
+      final path = Path()..moveTo(points.first.dx, points.first.dy);
+      for (int i = 1; i < points.length; i++) {
+        path.lineTo(points[i].dx, points[i].dy);
+      }
+      canvas.drawPath(path, linePaint);
+    }
+
+    // Draw data point markers
+    for (final pt in points) {
+      canvas.drawCircle(pt, 3.8, pointFill);
+      canvas.drawCircle(pt, 3.8, pointBorder);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _MetricLineChartPainter oldDelegate) {
+    return oldDelegate.xLabels != xLabels ||
+        oldDelegate.values != values ||
+        oldDelegate.lineColor != lineColor ||
+        oldDelegate.isCountMetric != isCountMetric ||
+        oldDelegate.fontSize != fontSize;
+  }
+}
+
+/// Dual-calendar From & To selector for the Custom graph range (Prompt 4e)
+class _DualCalendarRangeDialog extends StatefulWidget {
+  final DateTime initialFrom;
+  final DateTime initialTo;
+
+  const _DualCalendarRangeDialog({
+    required this.initialFrom,
+    required this.initialTo,
+  });
+
+  @override
+  State<_DualCalendarRangeDialog> createState() =>
+      _DualCalendarRangeDialogState();
+}
+
+class _DualCalendarRangeDialogState extends State<_DualCalendarRangeDialog> {
+  static final DateTime _firstAllowedDate = DateTime(2020, 1, 1);
+  static final DateTime _lastAllowedDate = DateTime(2035, 12, 31);
+
+  late DateTime _fromDate;
+  late DateTime _toDate;
+
+  DateTime _clampDate(DateTime dt) {
+    final normalized = DateTime(dt.year, dt.month, dt.day);
+    if (normalized.isBefore(_firstAllowedDate)) return _firstAllowedDate;
+    if (normalized.isAfter(_lastAllowedDate)) return _lastAllowedDate;
+    return normalized;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _fromDate = _clampDate(widget.initialFrom);
+    _toDate = _clampDate(widget.initialTo);
+    if (_toDate.isBefore(_fromDate)) {
+      _toDate = _fromDate;
+    }
+  }
+
+  String _formatFull(DateTime dt) {
+    const months = [
+      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+    ];
+    return '${dt.day.toString().padLeft(2, '0')} ${months[dt.month - 1]} ${dt.year}';
+  }
+
+  Widget _buildCalendarBox({
+    required String label,
+    required DateTime selectedDate,
+    required ValueChanged<DateTime> onSelected,
+  }) {
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: AppDecorations.standardCard(
+        radius: AppLayout.radiusCard,
+        color: AppColors.surfaceSage,
+        borderColor: AppColors.cardBorder,
+        borderWidth: 1.0,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                label,
+                style: const TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.primaryTeal,
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: AppDecorations.pillContainer(
+                  color: AppColors.backgroundCream,
+                  borderColor: AppColors.mutedGold,
+                  borderWidth: 1.0,
+                ),
+                child: Text(
+                  _formatFull(selectedDate),
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textDark,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          SizedBox(
+            height: 280,
+            child: CalendarDatePicker(
+              key: ValueKey('${label}_${selectedDate.toIso8601String()}'),
+              initialDate: selectedDate,
+              firstDate: _firstAllowedDate,
+              lastDate: _lastAllowedDate,
+              onDateChanged: onSelected,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bool wide = MediaQuery.of(context).size.width >= 740;
+
+    final fromBox = _buildCalendarBox(
+      label: 'From Date',
+      selectedDate: _fromDate,
+      onSelected: (picked) {
+        setState(() {
+          _fromDate = picked;
+          if (_toDate.isBefore(_fromDate)) {
+            _toDate = _fromDate;
+          }
+        });
+      },
+    );
+
+    final toBox = _buildCalendarBox(
+      label: 'To Date',
+      selectedDate: _toDate,
+      onSelected: (picked) {
+        setState(() {
+          _toDate = picked;
+          if (_toDate.isBefore(_fromDate)) {
+            _fromDate = _toDate;
+          }
+        });
+      },
+    );
+
+    return AlertDialog(
+      titlePadding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+      contentPadding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+      title: const Row(
+        children: [
+          Icon(
+            Icons.date_range_rounded,
+            color: AppColors.primaryTeal,
+            size: 20,
+          ),
+          SizedBox(width: 8),
+          Text(
+            'Select Custom Date Range',
+            style: TextStyle(
+              fontSize: 16.5,
+              fontWeight: FontWeight.w700,
+              color: AppColors.textDark,
+            ),
+          ),
+        ],
+      ),
+      content: SizedBox(
+        width: wide ? 680 : 340,
+        child: SingleChildScrollView(
+          child: wide
+              ? Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(child: fromBox),
+                    const SizedBox(width: 14),
+                    Expanded(child: toBox),
+                  ],
+                )
+              : Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    fromBox,
+                    const SizedBox(height: 12),
+                    toBox,
+                  ],
+                ),
+        ),
+      ),
+      actions: [
+        OutlinedButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        ElevatedButton(
+          onPressed: () {
+            Navigator.of(context).pop(
+              DateTimeRange(start: _fromDate, end: _toDate),
+            );
+          },
+          child: const Text('Apply'),
+        ),
+      ],
+    );
+  }
+}
