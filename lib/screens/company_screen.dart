@@ -44,18 +44,14 @@ class _CompanyScreenState extends State<CompanyScreen> {
         isMasterAdmin && companies.isEmpty && _draftKeys.isEmpty;
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(18, 16, 18, 32),
+      padding: AppLayout.pagePadding,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           // Header Row with Admin-Only '+' Add Company Button over top of Tile 1
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-            decoration: BoxDecoration(
-              color: AppColors.surfaceSage,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: AppColors.mutedGold, width: 1.2),
-            ),
+            decoration: AppDecorations.accentCard(),
             child: Row(
               children: [
                 const Icon(
@@ -106,10 +102,9 @@ class _CompanyScreenState extends State<CompanyScreen> {
           if (!isMasterAdmin && companies.isEmpty)
             Container(
               padding: const EdgeInsets.all(28),
-              decoration: BoxDecoration(
-                color: AppColors.surfaceSage,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: AppColors.cardBorder),
+              decoration: AppDecorations.standardCard(
+                radius: AppLayout.radiusCard,
+                borderWidth: 1.0,
               ),
               child: const Column(
                 children: [
@@ -129,7 +124,7 @@ class _CompanyScreenState extends State<CompanyScreen> {
                   ),
                   SizedBox(height: 4),
                   Text(
-                    'Please contact the ARUNIBAKAB Admin to assign your email to a Company.',
+                    'Please contact the ${AppBrand.adminLabel} to assign your email to a Company.',
                     textAlign: TextAlign.center,
                     style: TextStyle(fontSize: 13, color: AppColors.textMuted),
                   ),
@@ -321,8 +316,10 @@ class _CompanyPairSectionState extends State<_CompanyPairSection> {
       if (file == null) return;
       final bytes = await file.readAsBytes();
       if (bytes.length > 1400 * 1024) {
-        _showSnack('Logo image is too large. Please choose an image under 1.4 MB.',
-            isError: true);
+        _showSnack(
+          'Logo image is too large. Please choose an image under 1.4 MB.',
+          isError: true,
+        );
         return;
       }
       setState(() {
@@ -379,13 +376,17 @@ class _CompanyPairSectionState extends State<_CompanyPairSection> {
       final role = _staffRoleCtrls[i].text.trim();
       if (email.isEmpty && role.isEmpty) continue;
       if (email.isEmpty || !email.contains('@')) {
-        _showSnack('Row ${i + 2}: Please enter a valid Email Id.',
-            isError: true);
+        _showSnack(
+          'Row ${i + 2}: Please enter a valid Email Id.',
+          isError: true,
+        );
         return;
       }
       if (role.isEmpty) {
-        _showSnack('Row ${i + 2}: Please type a Role for $email.',
-            isError: true);
+        _showSnack(
+          'Row ${i + 2}: Please type a Role for $email.',
+          isError: true,
+        );
         return;
       }
       entries.add(StaffRoleEntry(email: email, role: role));
@@ -481,7 +482,8 @@ class _CompanyPairSectionState extends State<_CompanyPairSection> {
   Widget build(BuildContext context) {
     final company = widget.company;
     final showTile2 = company != null && widget.isMasterAdmin;
-    final isWide = MediaQuery.of(context).size.width >= 1060;
+    final isWide =
+        MediaQuery.of(context).size.width >= AppLayout.companyWideBreakpoint;
 
     final tile1 = _buildTile1Card();
     final tile2 = showTile2 ? _buildTile2Card(company) : null;
@@ -523,13 +525,10 @@ class _CompanyPairSectionState extends State<_CompanyPairSection> {
     }
 
     return Container(
-      decoration: BoxDecoration(
-        color: AppColors.surfaceSage,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: widget.isActive ? AppColors.mutedGold : AppColors.cardBorder,
-          width: widget.isActive ? 2 : 1.2,
-        ),
+      decoration: AppDecorations.standardCard(
+        radius: AppLayout.radiusCardLg,
+        borderColor: widget.isActive ? AppColors.mutedGold : AppColors.cardBorder,
+        borderWidth: widget.isActive ? 2 : 1.2,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -537,12 +536,9 @@ class _CompanyPairSectionState extends State<_CompanyPairSection> {
           // Tile 1 Header with Admin-only '+' sign directly over the top of this tile
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            decoration: const BoxDecoration(
-              color: AppColors.primaryTeal,
-              borderRadius: BorderRadius.vertical(top: Radius.circular(12)),
-              border: Border(
-                bottom: BorderSide(color: AppColors.mutedGold, width: 1.8),
-              ),
+            decoration: AppDecorations.bannerHeader(
+              topRadius: AppLayout.radiusCard,
+              borderWidth: 1.8,
             ),
             child: Row(
               children: [
@@ -574,7 +570,9 @@ class _CompanyPairSectionState extends State<_CompanyPairSection> {
                       ),
                       decoration: BoxDecoration(
                         color: AppColors.mutedGold,
-                        borderRadius: BorderRadius.circular(14),
+                        borderRadius: BorderRadius.circular(
+                          AppLayout.radiusCardLg,
+                        ),
                       ),
                       child: const Text(
                         'Active Workspace',
@@ -642,7 +640,7 @@ class _CompanyPairSectionState extends State<_CompanyPairSection> {
 
           // Tile 1 Form Body
           Padding(
-            padding: const EdgeInsets.all(18),
+            padding: AppLayout.cardPadding,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -669,7 +667,8 @@ class _CompanyPairSectionState extends State<_CompanyPairSection> {
 
                 LayoutBuilder(
                   builder: (context, constraints) {
-                    final split = constraints.maxWidth >= 480;
+                    final split =
+                        constraints.maxWidth >= AppLayout.splitFormBreakpoint;
                     final phoneField = TextField(
                       controller: _phoneCtrl,
                       keyboardType: TextInputType.phone,
@@ -718,7 +717,8 @@ class _CompanyPairSectionState extends State<_CompanyPairSection> {
 
                 LayoutBuilder(
                   builder: (context, constraints) {
-                    final split = constraints.maxWidth >= 480;
+                    final split =
+                        constraints.maxWidth >= AppLayout.splitFormBreakpoint;
                     final pinField = TextField(
                       controller: _pinCtrl,
                       keyboardType: TextInputType.text,
@@ -784,23 +784,19 @@ class _CompanyPairSectionState extends State<_CompanyPairSection> {
                 // Company Logo Upload Section (for individual registered Company)
                 Container(
                   padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
+                  decoration: AppDecorations.standardCard(
+                    radius: AppLayout.radiusMd,
                     color: AppColors.backgroundCream,
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: AppColors.cardBorder),
+                    borderWidth: 1.0,
                   ),
                   child: Row(
                     children: [
                       Container(
                         width: 58,
                         height: 58,
-                        decoration: BoxDecoration(
-                          color: AppColors.surfaceSage,
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(
-                            color: AppColors.mutedGold,
-                            width: 1.5,
-                          ),
+                        decoration: AppDecorations.accentCard(
+                          radius: AppLayout.radiusMd,
+                          borderWidth: 1.5,
                         ),
                         clipBehavior: Clip.antiAlias,
                         child: logoBytes != null
@@ -895,22 +891,19 @@ class _CompanyPairSectionState extends State<_CompanyPairSection> {
 
   Widget _buildTile2Card(CompanyModel company) {
     return Container(
-      decoration: BoxDecoration(
-        color: AppColors.surfaceSage,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.mutedGold, width: 1.4),
+      decoration: AppDecorations.accentCard(
+        radius: AppLayout.radiusCardLg,
+        borderWidth: 1.4,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            decoration: const BoxDecoration(
+            decoration: AppDecorations.bannerHeader(
+              topRadius: AppLayout.radiusCard,
+              borderWidth: 1.8,
               color: AppColors.deepTeal,
-              borderRadius: BorderRadius.vertical(top: Radius.circular(12)),
-              border: Border(
-                bottom: BorderSide(color: AppColors.mutedGold, width: 1.8),
-              ),
             ),
             child: const Row(
               children: [
@@ -934,7 +927,7 @@ class _CompanyPairSectionState extends State<_CompanyPairSection> {
             ),
           ),
           Padding(
-            padding: const EdgeInsets.all(18),
+            padding: AppLayout.cardPadding,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
