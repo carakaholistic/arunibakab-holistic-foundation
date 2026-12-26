@@ -18,52 +18,144 @@ class DashboardShell extends StatefulWidget {
 
 class _DashboardShellState extends State<DashboardShell> {
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
+  final ScrollController _sidebarScrollController = ScrollController();
+  bool _sidebarCollapsed = false;
+
+  @override
+  void dispose() {
+    _sidebarScrollController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final screenWidth = MediaQuery.of(context).size.width;
     final isDesktop = screenWidth >= AppLayout.desktopBreakpoint;
+    final current = widget.appState.currentRoute;
+
+    // Prompt 2: Company and App Settings take the entire screen without left sidebar
+    final bool isTopBarFullScreen =
+        current == AppRouteId.company || current == AppRouteId.appSettings;
+    final bool showSidebar = !isTopBarFullScreen;
 
     return Scaffold(
       key: _scaffoldKey,
       backgroundColor: AppColors.backgroundCream,
-      drawer: isDesktop
+      drawer: (!showSidebar || isDesktop)
           ? null
           : Drawer(
               backgroundColor: AppColors.sidebarTeal,
               child: SafeArea(
-                child: _buildSidebarContent(closeDrawerOnTap: true),
+                child: _buildSidebarContent(
+                  closeDrawerOnTap: true,
+                  showMobileCollapseButton: true,
+                ),
               ),
             ),
       body: SafeArea(
         child: Column(
           children: [
-            // Top Floating Bar (Strict Criterion 2 Layout)
+            // Top Floating Bar
             _buildTopFloatingBar(
               isDesktop: isDesktop,
               screenWidth: screenWidth,
+              showMobileMenuButton: showSidebar && !isDesktop,
             ),
 
-            // Body: Persistent Scrollable Left Sidebar (Desktop) + Main Workspace
+            // Body: Collapsible Scrollable Left Sidebar (Desktop) + Main Workspace
             Expanded(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (isDesktop)
-                    SizedBox(
-                      width: AppLayout.sidebarWidth,
-                      child: _buildSidebarContent(closeDrawerOnTap: false),
-                    ),
-                  Expanded(
-                    child: Container(
+              child: showSidebar && isDesktop
+                  ? Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            AnimatedContainer(
+                              duration: const Duration(milliseconds: 220),
+                              curve: Curves.easeInOut,
+                              width: _sidebarCollapsed
+                                  ? 0
+                                  : AppLayout.sidebarWidth,
+                              child: ClipRect(
+                                child: OverflowBox(
+                                  alignment: Alignment.topLeft,
+                                  minWidth: AppLayout.sidebarWidth,
+                                  maxWidth: AppLayout.sidebarWidth,
+                                  child: _buildSidebarContent(
+                                    closeDrawerOnTap: false,
+                                    showMobileCollapseButton: false,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            Expanded(
+                              child: Container(
+                                color: AppColors.backgroundCream,
+                                child: _buildCurrentWorkspace(),
+                              ),
+                            ),
+                          ],
+                        ),
+
+                        // Prompt 3: Top-right collapse button on left menu bar edge
+                        AnimatedPositioned(
+                          duration: const Duration(milliseconds: 220),
+                          curve: Curves.easeInOut,
+                          top: 14,
+                          left: _sidebarCollapsed
+                              ? 6
+                              : AppLayout.sidebarWidth - 15,
+                          child: _buildCollapseToggleButton(
+                            collapsed: _sidebarCollapsed,
+                            onTap: () {
+                              setState(() {
+                                _sidebarCollapsed = !_sidebarCollapsed;
+                              });
+                            },
+                          ),
+                        ),
+                      ],
+                    )
+                  : Container(
                       color: AppColors.backgroundCream,
                       child: _buildCurrentWorkspace(),
                     ),
-                  ),
-                ],
-              ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCollapseToggleButton({
+    required bool collapsed,
+    required VoidCallback onTap,
+  }) {
+    return Tooltip(
+      message: collapsed ? 'Expand Menu' : 'Collapse Menu',
+      child: Material(
+        color: AppColors.sidebarTeal,
+        borderRadius: BorderRadius.circular(8),
+        elevation: 3,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(8),
+          child: Container(
+            width: 28,
+            height: 28,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: AppColors.mutedGold, width: 1.2),
+            ),
+            child: Icon(
+              collapsed
+                  ? Icons.chevron_right_rounded
+                  : Icons.chevron_left_rounded,
+              size: 19,
+              color: AppColors.backgroundCream,
+            ),
+          ),
         ),
       ),
     );
@@ -72,6 +164,7 @@ class _DashboardShellState extends State<DashboardShell> {
   Widget _buildTopFloatingBar({
     required bool isDesktop,
     required double screenWidth,
+    required bool showMobileMenuButton,
   }) {
     final current = widget.appState.currentRoute;
     final compactBrand = screenWidth < AppLayout.compactBrandBreakpoint;
@@ -90,7 +183,7 @@ class _DashboardShellState extends State<DashboardShell> {
               runSpacing: 4,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                if (!isDesktop)
+                if (showMobileMenuButton)
                   IconButton(
                     tooltip: 'Open Menu',
                     onPressed: () => _scaffoldKey.currentState?.openDrawer(),
@@ -146,28 +239,50 @@ class _DashboardShellState extends State<DashboardShell> {
             ),
           ),
 
-          // TOP-RIGHT: Permanent Brand Name (BrandLogoSlot stays hidden until enabled later)
+          // TOP-RIGHT: Clickable App Name always navigates to Dashboard (Prompt 2)
           Expanded(
             flex: 5,
             child: Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
                 const SizedBox(width: 8),
-                const BrandLogoSlot(
-                  size: 28,
-                  padding: EdgeInsets.only(right: 8),
-                ),
                 Flexible(
-                  child: Text(
-                    AppBrand.fullName,
-                    textAlign: TextAlign.right,
-                    maxLines: compactBrand ? 2 : 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: AppColors.primaryTeal,
-                      fontWeight: FontWeight.w800,
-                      fontSize: compactBrand ? 11.5 : 14,
-                      letterSpacing: 0.2,
+                  child: Tooltip(
+                    message: 'Go to Dashboard',
+                    child: InkWell(
+                      onTap: () =>
+                          widget.appState.navigateTo(AppRouteId.dashboard),
+                      borderRadius: BorderRadius.circular(AppLayout.radiusSm),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 4,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          mainAxisAlignment: MainAxisAlignment.end,
+                          children: [
+                            const BrandLogoSlot(
+                              size: 28,
+                              padding: EdgeInsets.only(right: 8),
+                            ),
+                            Flexible(
+                              child: Text(
+                                AppBrand.fullName,
+                                textAlign: TextAlign.right,
+                                maxLines: compactBrand ? 2 : 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: AppColors.primaryTeal,
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: compactBrand ? 11.5 : 14,
+                                  letterSpacing: 0.2,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
                   ),
                 ),
@@ -251,7 +366,10 @@ class _DashboardShellState extends State<DashboardShell> {
     );
   }
 
-  Widget _buildSidebarContent({required bool closeDrawerOnTap}) {
+  Widget _buildSidebarContent({
+    required bool closeDrawerOnTap,
+    required bool showMobileCollapseButton,
+  }) {
     final companies = widget.appState.companies;
     final activeCompany = widget.appState.activeCompany;
     final current = widget.appState.currentRoute;
@@ -274,7 +392,7 @@ class _DashboardShellState extends State<DashboardShell> {
         children: [
           // Active Company Selector at top of left sidebar
           Container(
-            padding: const EdgeInsets.fromLTRB(12, 14, 12, 12),
+            padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
             decoration: BoxDecoration(
               border: Border(
                 bottom: BorderSide(
@@ -282,213 +400,235 @@ class _DashboardShellState extends State<DashboardShell> {
                 ),
               ),
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+            child: Row(
               children: [
-                if (companies.isNotEmpty)
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10),
-                    decoration: AppDecorations.standardCard(
-                      radius: AppLayout.radiusSm,
-                      color: AppColors.deepTeal,
-                      borderColor: AppColors.mutedGold.withValues(alpha: 0.7),
-                      borderWidth: 1.0,
-                    ),
-                    child: DropdownButtonHideUnderline(
-                      child: DropdownButton<String>(
-                        value: activeCompany?.id,
-                        isExpanded: true,
-                        dropdownColor: AppColors.deepTeal,
-                        icon: const Icon(
-                          Icons.swap_horiz_rounded,
-                          color: AppColors.mutedGold,
-                          size: 18,
-                        ),
-                        style: const TextStyle(
-                          color: AppColors.backgroundCream,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                        ),
-                        items: companies
-                            .map(
-                              (c) => DropdownMenuItem<String>(
-                                value: c.id,
-                                child: Text(
-                                  c.businessName,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
+                Expanded(
+                  child: companies.isNotEmpty
+                      ? Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                          decoration: AppDecorations.standardCard(
+                            radius: AppLayout.radiusSm,
+                            color: AppColors.deepTeal,
+                            borderColor:
+                                AppColors.mutedGold.withValues(alpha: 0.7),
+                            borderWidth: 1.0,
+                          ),
+                          child: DropdownButtonHideUnderline(
+                            child: DropdownButton<String>(
+                              value: activeCompany?.id,
+                              isExpanded: true,
+                              dropdownColor: AppColors.deepTeal,
+                              icon: const Icon(
+                                Icons.swap_horiz_rounded,
+                                color: AppColors.mutedGold,
+                                size: 18,
                               ),
-                            )
-                            .toList(),
-                        onChanged: (val) {
-                          if (val != null) {
-                            widget.appState.selectCompany(val);
-                          }
-                        },
-                      ),
-                    ),
-                  )
-                else
-                  Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: AppDecorations.standardCard(
-                      radius: AppLayout.radiusSm,
-                      color: AppColors.deepTeal,
-                      borderColor: AppColors.mutedGold.withValues(alpha: 0.45),
-                      borderWidth: 1.0,
-                    ),
-                    child: const Text(
-                      'No Company Registered',
-                      style: TextStyle(
-                        color: AppColors.softGold,
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
+                              style: const TextStyle(
+                                color: AppColors.backgroundCream,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                              ),
+                              items: companies
+                                  .map(
+                                    (c) => DropdownMenuItem<String>(
+                                      value: c.id,
+                                      child: Text(
+                                        c.businessName,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                  )
+                                  .toList(),
+                              onChanged: (val) {
+                                if (val != null) {
+                                  widget.appState.selectCompany(val);
+                                }
+                              },
+                            ),
+                          ),
+                        )
+                      : Container(
+                          padding: const EdgeInsets.all(10),
+                          decoration: AppDecorations.standardCard(
+                            radius: AppLayout.radiusSm,
+                            color: AppColors.deepTeal,
+                            borderColor:
+                                AppColors.mutedGold.withValues(alpha: 0.45),
+                            borderWidth: 1.0,
+                          ),
+                          child: const Text(
+                            'No Company Registered',
+                            style: TextStyle(
+                              color: AppColors.softGold,
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                ),
+                if (showMobileCollapseButton) ...[
+                  const SizedBox(width: 8),
+                  _buildCollapseToggleButton(
+                    collapsed: false,
+                    onTap: () => Navigator.of(context).pop(),
                   ),
+                ] else
+                  const SizedBox(width: 14),
               ],
             ),
           ),
 
-          // Scrollable Left Menu Items in EXACT Criterion 4 Order
+          // Smoothly Scrollable Left Menu Items across all devices (Prompt 2 & 3)
           Expanded(
-            child: ListView(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              children: [
-                _sidebarLeafItem(
-                  label: 'Dashboard',
-                  icon: Icons.home_outlined,
-                  selected: current == AppRouteId.dashboard,
-                  onTap: () => openRoute(AppRouteId.dashboard),
+            child: Scrollbar(
+              controller: _sidebarScrollController,
+              thumbVisibility: false,
+              interactive: true,
+              child: ListView(
+                controller: _sidebarScrollController,
+                physics: const BouncingScrollPhysics(
+                  parent: AlwaysScrollableScrollPhysics(),
                 ),
-                Divider(
-                  color: AppColors.mutedGold.withValues(alpha: 0.22),
-                  indent: 14,
-                  endIndent: 14,
-                ),
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                children: [
+                  _sidebarLeafItem(
+                    label: 'Dashboard',
+                    icon: Icons.home_outlined,
+                    selected: current == AppRouteId.dashboard,
+                    onTap: () => openRoute(AppRouteId.dashboard),
+                  ),
+                  Divider(
+                    color: AppColors.mutedGold.withValues(alpha: 0.22),
+                    indent: 14,
+                    endIndent: 14,
+                  ),
 
-                // 1. Accounts
-                _sidebarGroup(
-                  title: 'Accounts',
-                  icon: Icons.account_balance_wallet_outlined,
-                  children: [
-                    _sidebarSubItem(
-                      label: 'Profit/Loss',
-                      selected: current == AppRouteId.accountsProfitLoss,
-                      onTap: () => openRoute(AppRouteId.accountsProfitLoss),
-                    ),
-                    _sidebarSubItem(
-                      label: 'AI Prediction',
-                      selected: current == AppRouteId.accountsAiPrediction,
-                      onTap: () => openRoute(AppRouteId.accountsAiPrediction),
-                    ),
-                  ],
-                ),
+                  // 1. Accounts
+                  _sidebarGroup(
+                    title: 'Accounts',
+                    icon: Icons.account_balance_wallet_outlined,
+                    children: [
+                      _sidebarSubItem(
+                        label: 'Profit/Loss',
+                        selected: current == AppRouteId.accountsProfitLoss,
+                        onTap: () => openRoute(AppRouteId.accountsProfitLoss),
+                      ),
+                      _sidebarSubItem(
+                        label: 'AI Prediction',
+                        selected: current == AppRouteId.accountsAiPrediction,
+                        onTap: () => openRoute(AppRouteId.accountsAiPrediction),
+                      ),
+                    ],
+                  ),
 
-                // 2. Data Entry
-                _sidebarGroup(
-                  title: 'Data Entry',
-                  icon: Icons.dataset_outlined,
-                  children: [
-                    _sidebarSubItem(
-                      label: 'Items & Services',
-                      selected: current == AppRouteId.dataEntryItemsServices,
-                      onTap: () => openRoute(AppRouteId.dataEntryItemsServices),
-                    ),
-                    _sidebarSubItem(
-                      label: 'Patrons & Vendors',
-                      selected: current == AppRouteId.dataEntryPatronsVendors,
-                      onTap: () => openRoute(AppRouteId.dataEntryPatronsVendors),
-                    ),
-                  ],
-                ),
+                  // 2. Data Entry
+                  _sidebarGroup(
+                    title: 'Data Entry',
+                    icon: Icons.dataset_outlined,
+                    children: [
+                      _sidebarSubItem(
+                        label: 'Items & Services',
+                        selected: current == AppRouteId.dataEntryItemsServices,
+                        onTap: () =>
+                            openRoute(AppRouteId.dataEntryItemsServices),
+                      ),
+                      _sidebarSubItem(
+                        label: 'Patrons & Vendors',
+                        selected: current == AppRouteId.dataEntryPatronsVendors,
+                        onTap: () =>
+                            openRoute(AppRouteId.dataEntryPatronsVendors),
+                      ),
+                    ],
+                  ),
 
-                // 3. Fund Flow
-                _sidebarGroup(
-                  title: 'Fund Flow',
-                  icon: Icons.account_balance_outlined,
-                  children: [
-                    _sidebarSubItem(
-                      label: 'Expenses',
-                      selected: current == AppRouteId.fundFlowExpenses,
-                      onTap: () => openRoute(AppRouteId.fundFlowExpenses),
-                    ),
-                    _sidebarSubItem(
-                      label: 'Cash & Bank',
-                      selected: current == AppRouteId.fundFlowCashBank,
-                      onTap: () => openRoute(AppRouteId.fundFlowCashBank),
-                    ),
-                  ],
-                ),
+                  // 3. Fund Flow
+                  _sidebarGroup(
+                    title: 'Fund Flow',
+                    icon: Icons.account_balance_outlined,
+                    children: [
+                      _sidebarSubItem(
+                        label: 'Expenses',
+                        selected: current == AppRouteId.fundFlowExpenses,
+                        onTap: () => openRoute(AppRouteId.fundFlowExpenses),
+                      ),
+                      _sidebarSubItem(
+                        label: 'Cash & Bank',
+                        selected: current == AppRouteId.fundFlowCashBank,
+                        onTap: () => openRoute(AppRouteId.fundFlowCashBank),
+                      ),
+                    ],
+                  ),
 
-                // 4. Label Print (No sub-menus for now)
-                _sidebarLeafItem(
-                  label: 'Label Print',
-                  icon: Icons.qr_code_2_rounded,
-                  selected: current == AppRouteId.labelPrint,
-                  onTap: () => openRoute(AppRouteId.labelPrint),
-                ),
+                  // 4. Label Print
+                  _sidebarLeafItem(
+                    label: 'Label Print',
+                    icon: Icons.qr_code_2_rounded,
+                    selected: current == AppRouteId.labelPrint,
+                    onTap: () => openRoute(AppRouteId.labelPrint),
+                  ),
 
-                // 5. Prescription (No sub-menus for now)
-                _sidebarLeafItem(
-                  label: 'Prescription',
-                  icon: Icons.medical_information_outlined,
-                  selected: current == AppRouteId.prescription,
-                  onTap: () => openRoute(AppRouteId.prescription),
-                ),
+                  // 5. Prescription
+                  _sidebarLeafItem(
+                    label: 'Prescription',
+                    icon: Icons.medical_information_outlined,
+                    selected: current == AppRouteId.prescription,
+                    onTap: () => openRoute(AppRouteId.prescription),
+                  ),
 
-                // 6. Purchases
-                _sidebarGroup(
-                  title: 'Purchases',
-                  icon: Icons.shopping_cart_outlined,
-                  children: [
-                    _sidebarSubItem(
-                      label: 'Purchase Bills',
-                      selected: current == AppRouteId.purchasesBills,
-                      onTap: () => openRoute(AppRouteId.purchasesBills),
-                    ),
-                    _sidebarSubItem(
-                      label: 'Purchase Order',
-                      selected: current == AppRouteId.purchasesOrder,
-                      onTap: () => openRoute(AppRouteId.purchasesOrder),
-                    ),
-                    _sidebarSubItem(
-                      label: 'Purchase Quotation',
-                      selected: current == AppRouteId.purchasesQuotation,
-                      onTap: () => openRoute(AppRouteId.purchasesQuotation),
-                    ),
-                  ],
-                ),
+                  // 6. Purchases
+                  _sidebarGroup(
+                    title: 'Purchases',
+                    icon: Icons.shopping_cart_outlined,
+                    children: [
+                      _sidebarSubItem(
+                        label: 'Purchase Bills',
+                        selected: current == AppRouteId.purchasesBills,
+                        onTap: () => openRoute(AppRouteId.purchasesBills),
+                      ),
+                      _sidebarSubItem(
+                        label: 'Purchase Order',
+                        selected: current == AppRouteId.purchasesOrder,
+                        onTap: () => openRoute(AppRouteId.purchasesOrder),
+                      ),
+                      _sidebarSubItem(
+                        label: 'Purchase Quotation',
+                        selected: current == AppRouteId.purchasesQuotation,
+                        onTap: () => openRoute(AppRouteId.purchasesQuotation),
+                      ),
+                    ],
+                  ),
 
-                // 7. Sales
-                _sidebarGroup(
-                  title: 'Sales',
-                  icon: Icons.receipt_long_outlined,
-                  children: [
-                    _sidebarSubItem(
-                      label: 'Sales Invoice',
-                      selected: current == AppRouteId.salesInvoice,
-                      onTap: () => openRoute(AppRouteId.salesInvoice),
-                    ),
-                    _sidebarSubItem(
-                      label: 'Sales Estimate',
-                      selected: current == AppRouteId.salesEstimate,
-                      onTap: () => openRoute(AppRouteId.salesEstimate),
-                    ),
-                    _sidebarSubItem(
-                      label: 'Sales Return/Credit Note',
-                      selected: current == AppRouteId.salesReturnCreditNote,
-                      onTap: () => openRoute(AppRouteId.salesReturnCreditNote),
-                    ),
-                  ],
-                ),
-              ],
+                  // 7. Sales
+                  _sidebarGroup(
+                    title: 'Sales',
+                    icon: Icons.receipt_long_outlined,
+                    children: [
+                      _sidebarSubItem(
+                        label: 'Sales Invoice',
+                        selected: current == AppRouteId.salesInvoice,
+                        onTap: () => openRoute(AppRouteId.salesInvoice),
+                      ),
+                      _sidebarSubItem(
+                        label: 'Sales Estimate',
+                        selected: current == AppRouteId.salesEstimate,
+                        onTap: () => openRoute(AppRouteId.salesEstimate),
+                      ),
+                      _sidebarSubItem(
+                        label: 'Sales Return/Credit Note',
+                        selected: current == AppRouteId.salesReturnCreditNote,
+                        onTap: () =>
+                            openRoute(AppRouteId.salesReturnCreditNote),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
 
-          // Footer Logged-In User Strip
+          // Footer Logged-In User Strip: Email Id + Sign Out button (Prompt 2)
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
             decoration: BoxDecoration(
               color: AppColors.deepTeal,
               border: Border(
@@ -500,43 +640,70 @@ class _DashboardShellState extends State<DashboardShell> {
             child: Row(
               children: [
                 Container(
-                  width: 8,
-                  height: 8,
+                  width: 7,
+                  height: 7,
                   decoration: const BoxDecoration(
                     color: AppColors.minorBrightBlue,
                     shape: BoxShape.circle,
                   ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: 7),
                 Expanded(
-                  child: Text(
-                    widget.appState.userEmail,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: AppColors.backgroundCream,
-                      fontSize: 11.5,
-                    ),
-                  ),
-                ),
-                if (widget.appState.isMasterAdmin)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 6,
-                      vertical: 2,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.mutedGold,
-                      borderRadius: BorderRadius.circular(AppLayout.radiusMd),
-                    ),
-                    child: const Text(
-                      'Admin',
-                      style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.deepTeal,
+                  child: Tooltip(
+                    message: widget.appState.userEmail,
+                    child: Text(
+                      widget.appState.userEmail,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: AppColors.backgroundCream,
+                        fontSize: 11,
                       ),
                     ),
                   ),
+                ),
+                const SizedBox(width: 6),
+                InkWell(
+                  onTap: () {
+                    if (closeDrawerOnTap && mounted) {
+                      Navigator.of(context).pop();
+                    }
+                    widget.appState.logout();
+                  },
+                  borderRadius: BorderRadius.circular(8),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.primaryTeal,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(
+                        color: AppColors.mutedGold,
+                        width: 1,
+                      ),
+                    ),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.logout_rounded,
+                          size: 12,
+                          color: AppColors.softGold,
+                        ),
+                        SizedBox(width: 4),
+                        Text(
+                          'Sign Out',
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.backgroundCream,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               ],
             ),
           ),
