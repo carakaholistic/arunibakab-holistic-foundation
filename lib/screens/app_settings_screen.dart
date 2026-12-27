@@ -19,7 +19,6 @@ class AppSettingsScreen extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Top Header of App Settings — Displays Company Name + "Admin" Badge for Admin login
           Container(
             padding: AppLayout.cardPadding,
             decoration: AppDecorations.accentCard(
@@ -123,42 +122,26 @@ class AppSettingsScreen extends StatelessWidget {
                     ),
                   ],
                 ),
-                Wrap(
-                  spacing: 10,
-                  runSpacing: 8,
-                  children: [
-                    OutlinedButton.icon(
-                      onPressed: appState.syncing ? null : appState.syncNow,
-                      icon: const Icon(
-                        Icons.sync_rounded,
-                        size: 18,
-                        color: AppColors.backgroundCream,
-                      ),
-                      label: const Text(
-                        'Sync Drive Now',
-                        style: TextStyle(color: AppColors.backgroundCream),
-                      ),
-                      style: OutlinedButton.styleFrom(
-                        side: const BorderSide(color: AppColors.mutedGold),
-                      ),
-                    ),
-                    ElevatedButton.icon(
-                      onPressed: appState.logout,
-                      icon: const Icon(Icons.logout_rounded, size: 18),
-                      label: const Text('Sign Out'),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.deepTeal,
-                        foregroundColor: AppColors.backgroundCream,
-                      ),
-                    ),
-                  ],
+                OutlinedButton.icon(
+                  onPressed: appState.syncing ? null : appState.syncNow,
+                  icon: const Icon(
+                    Icons.sync_rounded,
+                    size: 18,
+                    color: AppColors.backgroundCream,
+                  ),
+                  label: const Text(
+                    'Sync Drive Now',
+                    style: TextStyle(color: AppColors.backgroundCream),
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    side: const BorderSide(color: AppColors.mutedGold),
+                  ),
                 ),
               ],
             ),
           ),
           const SizedBox(height: 18),
 
-          // Cloud Sync & Security Summary Card
           Container(
             padding: AppLayout.cardPadding,
             decoration: AppDecorations.standardCard(
@@ -204,7 +187,6 @@ class AppSettingsScreen extends StatelessWidget {
           ),
           const SizedBox(height: 18),
 
-          // Blank Upcoming Phase 2 Settings Area
           Container(
             padding: const EdgeInsets.all(28),
             decoration: AppDecorations.subtleCard(),
