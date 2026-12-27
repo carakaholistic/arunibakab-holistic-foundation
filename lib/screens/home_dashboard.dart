@@ -61,6 +61,15 @@ class _HomeDashboardState extends State<HomeDashboard> {
     }
   }
 
+  void _onAddMenuShortcutPressed() {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Custom menu shortcuts will be enabled in Phase 2.'),
+        backgroundColor: AppColors.primaryTeal,
+      ),
+    );
+  }
+
   void _onAddWidgetPressed() {
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
@@ -128,7 +137,6 @@ class _HomeDashboardState extends State<HomeDashboard> {
   }
 
   List<double> _currentSeriesValues(int count) {
-    // Ready for Phase 2 live company database values per selected metric
     return List<double>.filled(count, 0.0);
   }
 
@@ -153,7 +161,6 @@ class _HomeDashboardState extends State<HomeDashboard> {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        // Laptop/Desktop fit-to-screen adaptive mode with zero scrolling (Prompt 4a)
         final bool isDesktopFit =
             constraints.maxWidth >= 600 && constraints.maxHeight >= 300;
 
@@ -163,7 +170,11 @@ class _HomeDashboardState extends State<HomeDashboard> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _buildQuickActionRow(isDesktopFit: false, scale: 1.0),
+                _buildQuickActionRow(
+                  isDesktopFit: false,
+                  scale: 1.0,
+                  maxWidth: constraints.maxWidth,
+                ),
                 const SizedBox(height: 14),
                 if (showFirstCompanyBanner) ...[
                   _buildFirstCompanyBanner(scale: 1.0),
@@ -185,7 +196,6 @@ class _HomeDashboardState extends State<HomeDashboard> {
           );
         }
 
-        // Dynamic zoom-adaptive scale factor based on both height and width
         final double hScale = (constraints.maxHeight / 660.0).clamp(0.56, 1.12);
         final double wScale = (constraints.maxWidth / 1040.0).clamp(0.62, 1.12);
         final double scale = hScale < wScale ? hScale : wScale;
@@ -198,7 +208,11 @@ class _HomeDashboardState extends State<HomeDashboard> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _buildQuickActionRow(isDesktopFit: true, scale: scale),
+              _buildQuickActionRow(
+                isDesktopFit: true,
+                scale: scale,
+                maxWidth: constraints.maxWidth - (padH * 2),
+              ),
               SizedBox(height: gap),
               if (showFirstCompanyBanner) ...[
                 _buildFirstCompanyBanner(scale: scale),
@@ -237,15 +251,17 @@ class _HomeDashboardState extends State<HomeDashboard> {
   Widget _buildQuickActionRow({
     required bool isDesktopFit,
     required double scale,
+    required double maxWidth,
   }) {
-    final double barHeight = (42.0 * scale).clamp(30.0, 44.0);
-    final double fontSize = (13.0 * scale).clamp(10.0, 13.5);
-    final double iconSize = (17.0 * scale).clamp(13.0, 18.0);
-    final double btnPadH = (14.0 * scale).clamp(8.0, 16.0);
-    final double btnPadV = (10.0 * scale).clamp(5.0, 12.0);
+    final double searchHeight = (46.0 * scale).clamp(36.0, 50.0);
+    final double actionHeight = (38.0 * scale).clamp(30.0, 40.0);
+    final double fontSize = (12.5 * scale).clamp(10.0, 13.5);
+    final double iconSize = (16.0 * scale).clamp(13.0, 18.0);
+    final double btnPadH = (13.0 * scale).clamp(8.0, 15.0);
 
     final searchField = Container(
-      height: barHeight,
+      height: searchHeight,
+      alignment: Alignment.center,
       decoration: AppDecorations.standardCard(
         radius: AppLayout.radiusMd,
         color: AppColors.white,
@@ -253,6 +269,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
       ),
       child: TextField(
         controller: _searchController,
+        textAlignVertical: TextAlignVertical.center,
         style: TextStyle(fontSize: fontSize, color: AppColors.textDark),
         decoration: InputDecoration(
           hintText: 'Search Transactions, Invoices, Prescriptions...',
@@ -262,103 +279,133 @@ class _HomeDashboardState extends State<HomeDashboard> {
           ),
           prefixIcon: Icon(
             Icons.search_rounded,
-            size: iconSize + 2,
+            size: iconSize + 3,
             color: AppColors.primaryTeal,
           ),
-          isDense: true,
+          isCollapsed: true,
           border: InputBorder.none,
           enabledBorder: InputBorder.none,
           focusedBorder: InputBorder.none,
-          contentPadding: EdgeInsets.symmetric(
-            vertical: (barHeight - fontSize - 8).clamp(4.0, 12.0) / 2,
-          ),
+          contentPadding: const EdgeInsets.only(right: 12),
         ),
       ),
     );
 
-    final addSaleBtn = ElevatedButton.icon(
-      onPressed: () => widget.appState.navigateTo(AppRouteId.salesInvoice),
-      icon: Icon(Icons.add_rounded, size: iconSize),
-      label: Text('Add Sale', style: TextStyle(fontSize: fontSize)),
-      style: ElevatedButton.styleFrom(
-        backgroundColor: AppColors.primaryTeal,
-        foregroundColor: AppColors.backgroundCream,
-        shape: const StadiumBorder(
-          side: BorderSide(color: AppColors.mutedGold, width: 1.1),
-        ),
-        padding: EdgeInsets.symmetric(horizontal: btnPadH, vertical: btnPadV),
-        minimumSize: Size.zero,
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-      ),
-    );
-
-    final labelPrintBtn = ElevatedButton.icon(
-      onPressed: () => widget.appState.navigateTo(AppRouteId.labelPrint),
-      icon: Icon(Icons.qr_code_2_rounded, size: iconSize),
-      label: Text('Label Print', style: TextStyle(fontSize: fontSize)),
-      style: ElevatedButton.styleFrom(
-        backgroundColor: AppColors.deepTeal,
-        foregroundColor: AppColors.backgroundCream,
-        shape: const StadiumBorder(
-          side: BorderSide(color: AppColors.mutedGold, width: 1.1),
-        ),
-        padding: EdgeInsets.symmetric(horizontal: btnPadH, vertical: btnPadV),
-        minimumSize: Size.zero,
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-      ),
-    );
-
-    final prescriptionBtn = OutlinedButton.icon(
-      onPressed: () => widget.appState.navigateTo(AppRouteId.prescription),
-      icon: Icon(Icons.edit_note_rounded, size: iconSize),
-      label: Text('Prescription', style: TextStyle(fontSize: fontSize)),
-      style: OutlinedButton.styleFrom(
-        foregroundColor: AppColors.primaryTeal,
-        backgroundColor: AppColors.surfaceSage,
-        shape: const StadiumBorder(),
-        side: const BorderSide(color: AppColors.mutedGold, width: 1.1),
-        padding: EdgeInsets.symmetric(horizontal: btnPadH, vertical: btnPadV),
-        minimumSize: Size.zero,
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-      ),
-    );
-
-    final syncDriveBtn = Tooltip(
-      message: 'Sync Google Drive Database Now',
-      child: InkWell(
-        onTap: widget.appState.syncing ? null : () => widget.appState.syncNow(),
-        borderRadius: BorderRadius.circular(AppLayout.radiusPill),
-        child: Container(
-          padding: EdgeInsets.symmetric(
-            horizontal: (11.0 * scale).clamp(7.0, 12.0),
-            vertical: (8.0 * scale).clamp(5.0, 9.0),
+    final addSaleBtn = SizedBox(
+      height: actionHeight,
+      child: ElevatedButton.icon(
+        onPressed: () => widget.appState.navigateTo(AppRouteId.salesInvoice),
+        icon: Icon(Icons.add_rounded, size: iconSize),
+        label: Text('Add Sale', style: TextStyle(fontSize: fontSize)),
+        style: ElevatedButton.styleFrom(
+          backgroundColor: AppColors.primaryTeal,
+          foregroundColor: AppColors.backgroundCream,
+          shape: const StadiumBorder(
+            side: BorderSide(color: AppColors.mutedGold, width: 1.1),
           ),
-          decoration: AppDecorations.pillContainer(
-            color: AppColors.surfaceSage,
-            borderColor: AppColors.cardBorder,
-            borderWidth: 1.0,
+          padding: EdgeInsets.symmetric(horizontal: btnPadH, vertical: 0),
+          minimumSize: Size(0, actionHeight),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        ),
+      ),
+    );
+
+    final labelPrintBtn = SizedBox(
+      height: actionHeight,
+      child: ElevatedButton.icon(
+        onPressed: () => widget.appState.navigateTo(AppRouteId.labelPrint),
+        icon: Icon(Icons.qr_code_2_rounded, size: iconSize),
+        label: Text('Label Print', style: TextStyle(fontSize: fontSize)),
+        style: ElevatedButton.styleFrom(
+          backgroundColor: AppColors.deepTeal,
+          foregroundColor: AppColors.backgroundCream,
+          shape: const StadiumBorder(
+            side: BorderSide(color: AppColors.mutedGold, width: 1.1),
           ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: (8.0 * scale).clamp(6.0, 8.0),
-                height: (8.0 * scale).clamp(6.0, 8.0),
-                decoration: const BoxDecoration(
-                  color: AppColors.minorBrightBlue,
-                  shape: BoxShape.circle,
+          padding: EdgeInsets.symmetric(horizontal: btnPadH, vertical: 0),
+          minimumSize: Size(0, actionHeight),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        ),
+      ),
+    );
+
+    final prescriptionBtn = SizedBox(
+      height: actionHeight,
+      child: OutlinedButton.icon(
+        onPressed: () => widget.appState.navigateTo(AppRouteId.prescription),
+        icon: Icon(Icons.edit_note_rounded, size: iconSize),
+        label: Text('Prescription', style: TextStyle(fontSize: fontSize)),
+        style: OutlinedButton.styleFrom(
+          foregroundColor: AppColors.primaryTeal,
+          backgroundColor: AppColors.surfaceSage,
+          shape: const StadiumBorder(),
+          side: const BorderSide(color: AppColors.mutedGold, width: 1.1),
+          padding: EdgeInsets.symmetric(horizontal: btnPadH, vertical: 0),
+          minimumSize: Size(0, actionHeight),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        ),
+      ),
+    );
+
+    final addMenuShortcutBtn = SizedBox(
+      height: actionHeight,
+      child: OutlinedButton.icon(
+        onPressed: _onAddMenuShortcutPressed,
+        icon: Icon(Icons.add_rounded, size: iconSize),
+        label: Text(
+          'Add Menu Shortcut',
+          style: TextStyle(fontSize: fontSize),
+        ),
+        style: OutlinedButton.styleFrom(
+          foregroundColor: AppColors.deepTeal,
+          backgroundColor: AppColors.backgroundCream,
+          shape: const StadiumBorder(),
+          side: const BorderSide(color: AppColors.primaryTeal, width: 1.1),
+          padding: EdgeInsets.symmetric(horizontal: btnPadH, vertical: 0),
+          minimumSize: Size(0, actionHeight),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        ),
+      ),
+    );
+
+    final syncDriveBtn = SizedBox(
+      height: actionHeight,
+      child: Tooltip(
+        message: 'Sync Google Drive Database Now',
+        child: InkWell(
+          onTap:
+              widget.appState.syncing ? null : () => widget.appState.syncNow(),
+          borderRadius: BorderRadius.circular(AppLayout.radiusPill),
+          child: Container(
+            height: actionHeight,
+            padding: EdgeInsets.symmetric(horizontal: btnPadH),
+            decoration: AppDecorations.pillContainer(
+              color: AppColors.surfaceSage,
+              borderColor: AppColors.cardBorder,
+              borderWidth: 1.0,
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: (8.0 * scale).clamp(6.0, 8.0),
+                  height: (8.0 * scale).clamp(6.0, 8.0),
+                  decoration: const BoxDecoration(
+                    color: AppColors.minorBrightBlue,
+                    shape: BoxShape.circle,
+                  ),
                 ),
-              ),
-              SizedBox(width: (6.0 * scale).clamp(4.0, 6.0)),
-              Text(
-                'Sync Drive Now',
-                style: TextStyle(
-                  fontSize: (12.0 * scale).clamp(9.5, 12.5),
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.textDark,
+                SizedBox(width: (6.0 * scale).clamp(4.0, 6.0)),
+                Text(
+                  'Sync Drive Now',
+                  style: TextStyle(
+                    fontSize: fontSize,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textDark,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -366,6 +413,22 @@ class _HomeDashboardState extends State<HomeDashboard> {
 
     final double innerPad = (10.0 * scale).clamp(6.0, 12.0);
     final double btnGap = (8.0 * scale).clamp(5.0, 10.0);
+    final double syncGap = (18.0 * scale).clamp(12.0, 22.0);
+
+    final actionsRow = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        addSaleBtn,
+        SizedBox(width: btnGap),
+        labelPrintBtn,
+        SizedBox(width: btnGap),
+        prescriptionBtn,
+        SizedBox(width: btnGap),
+        addMenuShortcutBtn,
+        SizedBox(width: syncGap),
+        syncDriveBtn,
+      ],
+    );
 
     return Container(
       padding: EdgeInsets.all(innerPad),
@@ -373,25 +436,16 @@ class _HomeDashboardState extends State<HomeDashboard> {
       child: isDesktopFit
           ? Row(
               children: [
-                Expanded(flex: 4, child: searchField),
-                SizedBox(width: (12.0 * scale).clamp(6.0, 14.0)),
-                Flexible(
-                  flex: 6,
+                Expanded(child: searchField),
+                SizedBox(width: (12.0 * scale).clamp(8.0, 14.0)),
+                ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxWidth: (maxWidth * 0.72).clamp(320.0, 1200.0),
+                  ),
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
                     alignment: Alignment.centerRight,
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        addSaleBtn,
-                        SizedBox(width: btnGap),
-                        labelPrintBtn,
-                        SizedBox(width: btnGap),
-                        prescriptionBtn,
-                        SizedBox(width: btnGap),
-                        syncDriveBtn,
-                      ],
-                    ),
+                    child: actionsRow,
                   ),
                 ),
               ],
@@ -409,6 +463,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
                     addSaleBtn,
                     labelPrintBtn,
                     prescriptionBtn,
+                    addMenuShortcutBtn,
                     syncDriveBtn,
                   ],
                 ),
@@ -608,7 +663,6 @@ class _HomeDashboardState extends State<HomeDashboard> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Prompt 4d & 4e: Metric dropdown + Time Range dropdown (no extra text)
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
@@ -738,8 +792,6 @@ class _HomeDashboardState extends State<HomeDashboard> {
             ],
           ),
           SizedBox(height: (12.0 * scale).clamp(6.0, 16.0)),
-
-          // Line Graph Canvas filling exact remaining space
           Expanded(
             child: Container(
               padding: EdgeInsets.fromLTRB(
@@ -784,7 +836,6 @@ class _HomeDashboardState extends State<HomeDashboard> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Prompt 4b: Company Name + Role Badge side-by-side
           Container(
             padding: EdgeInsets.symmetric(
               horizontal: (12.0 * scale).clamp(8.0, 14.0),
@@ -837,8 +888,6 @@ class _HomeDashboardState extends State<HomeDashboard> {
             ),
           ),
           SizedBox(height: (14.0 * scale).clamp(8.0, 16.0)),
-
-          // Prompt 4b: "Add Widget of your choice" + "+" button (no other texts)
           Row(
             children: [
               Expanded(
@@ -885,7 +934,6 @@ class _HomeDashboardState extends State<HomeDashboard> {
   }
 }
 
-/// Line graph painter for the selected Dashboard metric & time range (Prompt 4e)
 class _MetricLineChartPainter extends CustomPainter {
   final List<String> xLabels;
   final List<double> values;
@@ -941,7 +989,6 @@ class _MetricLineChartPainter extends CustomPainter {
     final double chartH = size.height - bottomPad - topPad;
     if (chartW <= 10 || chartH <= 10) return;
 
-    // Horizontal grid lines & Y-axis labels
     const int ySteps = 5;
     for (int i = 0; i <= ySteps; i++) {
       final double ratio = i / ySteps;
@@ -967,7 +1014,6 @@ class _MetricLineChartPainter extends CustomPainter {
       tp.paint(canvas, Offset(leftPad - tp.width - 6, y - tp.height / 2));
     }
 
-    // X-axis baseline
     final double baseY = topPad + chartH;
     canvas.drawLine(
       Offset(leftPad, baseY),
@@ -1003,7 +1049,6 @@ class _MetricLineChartPainter extends CustomPainter {
       tp.paint(canvas, Offset(textX, baseY + 6));
     }
 
-    // Draw connecting line path
     if (points.length >= 2) {
       final path = Path()..moveTo(points.first.dx, points.first.dy);
       for (int i = 1; i < points.length; i++) {
@@ -1012,7 +1057,6 @@ class _MetricLineChartPainter extends CustomPainter {
       canvas.drawPath(path, linePaint);
     }
 
-    // Draw data point markers
     for (final pt in points) {
       canvas.drawCircle(pt, 3.8, pointFill);
       canvas.drawCircle(pt, 3.8, pointBorder);
@@ -1029,7 +1073,6 @@ class _MetricLineChartPainter extends CustomPainter {
   }
 }
 
-/// Dual-calendar From & To selector for the Custom graph range (Prompt 4e)
 class _DualCalendarRangeDialog extends StatefulWidget {
   final DateTime initialFrom;
   final DateTime initialTo;
