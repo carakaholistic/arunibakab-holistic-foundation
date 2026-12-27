@@ -90,7 +90,6 @@ class AppState extends ChangeNotifier {
         } else if (res.isSessionExpired || res.isUnregistered) {
           await _clearLocalSession();
         } else {
-          // Offline / temporary network issue while still within local 24h window
           await _persistLastActive(now);
           _startIdleWatchdog();
         }
@@ -155,6 +154,7 @@ class AppState extends ChangeNotifier {
     required String businessName,
     required String contactNumber,
     required String gstNumber,
+    String emailAddress = '',
     required String address,
     required String pinCode,
     required String country,
@@ -180,6 +180,7 @@ class AppState extends ChangeNotifier {
       businessName: businessName,
       contactNumber: contactNumber,
       gstNumber: gstNumber,
+      emailAddress: emailAddress,
       address: address,
       pinCode: pinCode,
       country: country,
@@ -300,9 +301,6 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Called on user interaction (tap, click, scroll, keypress, navigation).
-  /// Immediately logs out if 24 hours of inactivity already elapsed; otherwise
-  /// refreshes the local timer and silently extends the server timer (throttled).
   void recordUserActivity() {
     if (!isLoggedIn || _initializing) return;
 
@@ -328,7 +326,6 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  /// Called when the app returns from background or device wakes from sleep.
   Future<void> handleAppResumed() async {
     if (!isLoggedIn || _initializing) return;
     final expired = await checkSessionTimeout();
@@ -337,7 +334,6 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  /// Checks whether 24 hours of inactivity have elapsed on this device.
   Future<bool> checkSessionTimeout() async {
     if (!isLoggedIn) return false;
     final last = _lastActiveAt;
