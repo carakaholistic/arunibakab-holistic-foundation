@@ -111,8 +111,7 @@ class _LoginScreenState extends State<LoginScreen> {
         _otpStage = true;
         _otpController.clear();
         _isError = false;
-        _statusMessage =
-            'A 6-digit OTP has been sent to $email. Please check your inbox.';
+        _statusMessage = null;
       });
     } else {
       setState(() {
@@ -190,7 +189,6 @@ class _LoginScreenState extends State<LoginScreen> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    // Header Banner (BrandLogoSlot stays hidden until enabled in AppBrand)
                     Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 24,
@@ -225,8 +223,6 @@ class _LoginScreenState extends State<LoginScreen> {
                         ],
                       ),
                     ),
-
-                    // Form Body
                     Padding(
                       padding: const EdgeInsets.all(24),
                       child: Column(
