@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
@@ -7,12 +8,16 @@ import '../models/models.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
 
+typedef _StringMenuItem = DropdownMenuItem<String>;
+
 const List<String> kStaffRoles = [
   'Physician',
   'Manager',
   'Pharmacist',
   'Attendant',
 ];
+
+const String kDefaultCountry = 'India';
 
 class CompanyScreen extends StatefulWidget {
   final AppState appState;
@@ -24,7 +29,6 @@ class CompanyScreen extends StatefulWidget {
 }
 
 class _CompanyScreenState extends State<CompanyScreen> {
-  static const String _addNewCompanySentinel = '__ADD_NEW_COMPANY__';
   bool _isCreatingNew = false;
 
   @override
@@ -36,75 +40,148 @@ class _CompanyScreenState extends State<CompanyScreen> {
     final bool showingBlankNew =
         isMasterAdmin && (_isCreatingNew || companies.isEmpty);
 
-    return SingleChildScrollView(
-      padding: AppLayout.pagePadding,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // Top Bar over both tiles (Prompt 1a)
-          _buildCompanyTopBar(
-            companies: companies,
-            activeCompany: activeCompany,
-            isMasterAdmin: isMasterAdmin,
-            showingBlankNew: showingBlankNew,
-          ),
-          const SizedBox(height: 18),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // Fit-to-screen adaptive mode for laptops & desktops (Item 6)
+        final bool isDesktopFit =
+            constraints.maxWidth >= 720 && constraints.maxHeight >= 340;
 
-          if (!isMasterAdmin && companies.isEmpty)
-            Container(
-              padding: const EdgeInsets.all(28),
-              decoration: AppDecorations.standardCard(
-                radius: AppLayout.radiusCard,
-                borderWidth: 1.0,
-              ),
-              child: const Column(
-                children: [
-                  Icon(
-                    Icons.domain_disabled_rounded,
-                    size: 46,
-                    color: AppColors.textMuted,
-                  ),
-                  SizedBox(height: 10),
-                  Text(
-                    'No Company Assigned Yet',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.textDark,
-                    ),
-                  ),
-                  SizedBox(height: 4),
-                  Text(
-                    'Please contact the ${AppBrand.adminLabel} to assign your email to a Company.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 13, color: AppColors.textMuted),
-                  ),
-                ],
-              ),
-            )
-          else if (showingBlankNew)
-            _CompanyPairSection(
-              key: const ValueKey('company_new_draft'),
-              appState: widget.appState,
-              company: null,
-              isMasterAdmin: true,
-              onCompanyCreated: () {
-                if (mounted) {
-                  setState(() => _isCreatingNew = false);
-                }
-              },
-            )
-          else if (activeCompany != null)
-            _CompanyPairSection(
-              key: ValueKey('company_${activeCompany.id}'),
-              appState: widget.appState,
-              company: activeCompany,
-              isMasterAdmin: isMasterAdmin,
-              onCompanyCreated: () {},
+        if (!isDesktopFit) {
+          return SingleChildScrollView(
+            padding: AppLayout.pagePadding,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _buildCompanyTopBar(
+                  companies: companies,
+                  activeCompany: activeCompany,
+                  isMasterAdmin: isMasterAdmin,
+                  showingBlankNew: showingBlankNew,
+                  scale: 1.0,
+                ),
+                const SizedBox(height: 16),
+                _buildWorkspaceBody(
+                  companies: companies,
+                  activeCompany: activeCompany,
+                  isMasterAdmin: isMasterAdmin,
+                  showingBlankNew: showingBlankNew,
+                  isDesktopFit: false,
+                  scale: 1.0,
+                ),
+              ],
             ),
-        ],
-      ),
+          );
+        }
+
+        final double hScale = (constraints.maxHeight / 640.0).clamp(0.54, 1.08);
+        final double wScale = (constraints.maxWidth / 1140.0).clamp(0.58, 1.08);
+        final double scale = hScale < wScale ? hScale : wScale;
+        final double padH = (16.0 * scale).clamp(8.0, 18.0);
+        final double padV = (12.0 * scale).clamp(6.0, 14.0);
+        final double gap = (14.0 * scale).clamp(6.0, 16.0);
+
+        return Padding(
+          padding: EdgeInsets.fromLTRB(padH, padV, padH, padV),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _buildCompanyTopBar(
+                companies: companies,
+                activeCompany: activeCompany,
+                isMasterAdmin: isMasterAdmin,
+                showingBlankNew: showingBlankNew,
+                scale: scale,
+              ),
+              SizedBox(height: gap),
+              Expanded(
+                child: _buildWorkspaceBody(
+                  companies: companies,
+                  activeCompany: activeCompany,
+                  isMasterAdmin: isMasterAdmin,
+                  showingBlankNew: showingBlankNew,
+                  isDesktopFit: true,
+                  scale: scale,
+                ),
+              ),
+            ],
+          ),
+        );
+      },
     );
+  }
+
+  Widget _buildWorkspaceBody({
+    required List<CompanyModel> companies,
+    required CompanyModel? activeCompany,
+    required bool isMasterAdmin,
+    required bool showingBlankNew,
+    required bool isDesktopFit,
+    required double scale,
+  }) {
+    if (!isMasterAdmin && companies.isEmpty) {
+      return Container(
+        padding: const EdgeInsets.all(28),
+        decoration: AppDecorations.standardCard(
+          radius: AppLayout.radiusCard,
+          borderWidth: 1.0,
+        ),
+        child: const Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              Icons.domain_disabled_rounded,
+              size: 46,
+              color: AppColors.textMuted,
+            ),
+            SizedBox(height: 10),
+            Text(
+              'No Company Assigned Yet',
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+                color: AppColors.textDark,
+              ),
+            ),
+            SizedBox(height: 4),
+            Text(
+              'Please contact the ${AppBrand.adminLabel} to assign your email to a Company.',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 13, color: AppColors.textMuted),
+            ),
+          ],
+        ),
+      );
+    }
+
+    if (showingBlankNew) {
+      return _CompanyPairSection(
+        key: const ValueKey('company_new_draft'),
+        appState: widget.appState,
+        company: null,
+        isMasterAdmin: true,
+        isDesktopFit: isDesktopFit,
+        scale: scale,
+        onCompanyCreated: () {
+          if (mounted) {
+            setState(() => _isCreatingNew = false);
+          }
+        },
+      );
+    }
+
+    if (activeCompany != null) {
+      return _CompanyPairSection(
+        key: ValueKey('company_${activeCompany.id}'),
+        appState: widget.appState,
+        company: activeCompany,
+        isMasterAdmin: isMasterAdmin,
+        isDesktopFit: isDesktopFit,
+        scale: scale,
+        onCompanyCreated: () {},
+      );
+    }
+
+    return const SizedBox.shrink();
   }
 
   Widget _buildCompanyTopBar({
@@ -112,65 +189,48 @@ class _CompanyScreenState extends State<CompanyScreen> {
     required CompanyModel? activeCompany,
     required bool isMasterAdmin,
     required bool showingBlankNew,
+    required double scale,
   }) {
     final String? dropdownValue = showingBlankNew ? null : activeCompany?.id;
+    final double fontSize = (13.5 * scale).clamp(10.5, 14.5);
+    final double subFont = (12.5 * scale).clamp(10.0, 13.0);
+    final double barPadH = (16.0 * scale).clamp(10.0, 18.0);
+    final double barPadV = (10.0 * scale).clamp(6.0, 12.0);
+    final double ddHeight = (38.0 * scale).clamp(30.0, 42.0);
+    final double plusSize = (34.0 * scale).clamp(26.0, 36.0);
 
-    final List<DropdownMenuItem<String>> items = [];
+    final List<_StringMenuItem> items = [];
     for (final c in companies) {
       items.add(
-        DropdownMenuItem<String>(
+        _StringMenuItem(
           value: c.id,
           child: Text(
             c.businessName,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
+            style: TextStyle(
               color: AppColors.textDark,
               fontWeight: FontWeight.w700,
-              fontSize: 14.5,
+              fontSize: fontSize,
             ),
           ),
         ),
       );
     }
 
-    if (isMasterAdmin) {
-      items.add(
-        const DropdownMenuItem<String>(
-          value: _addNewCompanySentinel,
-          child: Row(
-            children: [
-              Icon(
-                Icons.add_circle_outline_rounded,
-                size: 18,
-                color: AppColors.primaryTeal,
-              ),
-              SizedBox(width: 8),
-              Text(
-                '+ Add New Company',
-                style: TextStyle(
-                  color: AppColors.primaryTeal,
-                  fontWeight: FontWeight.w700,
-                  fontSize: 14,
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+      padding: EdgeInsets.symmetric(horizontal: barPadH, vertical: barPadV),
       decoration: AppDecorations.accentCard(),
-      child: Wrap(
-        spacing: 16,
-        runSpacing: 10,
-        crossAxisAlignment: WrapCrossAlignment.center,
+      child: Row(
         children: [
           ConstrainedBox(
-            constraints: const BoxConstraints(minWidth: 220, maxWidth: 320),
+            constraints: BoxConstraints(
+              minWidth: (170.0 * scale).clamp(130.0, 220.0),
+              maxWidth: (280.0 * scale).clamp(190.0, 320.0),
+            ),
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+              height: ddHeight,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              alignment: Alignment.center,
               decoration: AppDecorations.standardCard(
                 radius: AppLayout.radiusSm,
                 color: AppColors.white,
@@ -181,40 +241,69 @@ class _CompanyScreenState extends State<CompanyScreen> {
                 child: DropdownButton<String>(
                   value: dropdownValue,
                   isExpanded: true,
+                  isDense: true,
                   dropdownColor: AppColors.backgroundCream,
-                  hint: const Text(
-                    '',
-                    style: TextStyle(
-                      color: AppColors.textMuted,
-                      fontSize: 14,
-                    ),
-                  ),
-                  icon: const Icon(
+                  hint: const Text(''),
+                  icon: Icon(
                     Icons.keyboard_arrow_down_rounded,
+                    size: (20.0 * scale).clamp(16.0, 22.0),
                     color: AppColors.primaryTeal,
                   ),
                   items: items,
                   onChanged: (val) {
                     if (val == null) return;
-                    if (val == _addNewCompanySentinel) {
-                      setState(() => _isCreatingNew = true);
-                    } else {
-                      setState(() => _isCreatingNew = false);
-                      widget.appState.selectCompany(val);
-                    }
+                    setState(() => _isCreatingNew = false);
+                    widget.appState.selectCompany(val);
                   },
                 ),
               ),
             ),
           ),
-          const Text(
-            'Each Company has its own secure Google Drive database',
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w500,
-              color: AppColors.textMuted,
+          SizedBox(width: (14.0 * scale).clamp(8.0, 16.0)),
+          Expanded(
+            child: Text(
+              'Each Company has its own secure Google Drive database',
+              overflow: TextOverflow.ellipsis,
+              maxLines: 2,
+              style: TextStyle(
+                fontSize: subFont,
+                fontWeight: FontWeight.w500,
+                color: AppColors.textMuted,
+              ),
             ),
           ),
+          // Item 9: '+' button on right side of top bar with hover text (Admin only)
+          if (isMasterAdmin) ...[
+            SizedBox(width: (10.0 * scale).clamp(6.0, 12.0)),
+            Tooltip(
+              message: 'Add New Company',
+              child: Material(
+                color: AppColors.primaryTeal,
+                shape: const CircleBorder(),
+                elevation: 1,
+                child: InkWell(
+                  onTap: () => setState(() => _isCreatingNew = true),
+                  customBorder: const CircleBorder(),
+                  child: Container(
+                    width: plusSize,
+                    height: plusSize,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: AppColors.mutedGold,
+                        width: 1.4,
+                      ),
+                    ),
+                    child: Icon(
+                      Icons.add_rounded,
+                      size: (20.0 * scale).clamp(16.0, 22.0),
+                      color: AppColors.backgroundCream,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -225,6 +314,8 @@ class _CompanyPairSection extends StatefulWidget {
   final AppState appState;
   final CompanyModel? company;
   final bool isMasterAdmin;
+  final bool isDesktopFit;
+  final double scale;
   final VoidCallback onCompanyCreated;
 
   const _CompanyPairSection({
@@ -232,6 +323,8 @@ class _CompanyPairSection extends StatefulWidget {
     required this.appState,
     required this.company,
     required this.isMasterAdmin,
+    required this.isDesktopFit,
+    required this.scale,
     required this.onCompanyCreated,
   });
 
@@ -240,14 +333,19 @@ class _CompanyPairSection extends StatefulWidget {
 }
 
 class _CompanyPairSectionState extends State<_CompanyPairSection> {
+  static final RegExp _emailRegex = RegExp(
+    r'^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$',
+  );
+
   final ImagePicker _picker = ImagePicker();
 
   late final TextEditingController _nameCtrl;
   late final TextEditingController _addressCtrl;
   late final TextEditingController _pinCtrl;
   late final TextEditingController _phoneCtrl;
+  late final TextEditingController _emailCtrl;
   late final TextEditingController _gstCtrl;
-  String? _selectedCountry;
+  String _selectedCountry = kDefaultCountry;
   String _logoBase64 = '';
   bool _logoDirty = false;
 
@@ -260,11 +358,31 @@ class _CompanyPairSectionState extends State<_CompanyPairSection> {
   bool _savingTile2 = false;
   bool _deleting = false;
   bool _showMandatoryWarning = false;
+  bool _showEmailError = false;
 
   String _digitsOnlyMax(String input, int maxLen) {
     final digits = input.replaceAll(RegExp(r'[^0-9]'), '');
     if (digits.length <= maxLen) return digits;
     return digits.substring(digits.length - maxLen);
+  }
+
+  String _alphanumericUpperMax(String input, int maxLen) {
+    final cleaned = input.replaceAll(RegExp(r'[^a-zA-Z0-9]'), '').toUpperCase();
+    if (cleaned.length <= maxLen) return cleaned;
+    return cleaned.substring(0, maxLen);
+  }
+
+  String _resolveCountry(String? raw) {
+    if (raw != null && kAllCountries.contains(raw)) {
+      return raw;
+    }
+    return kDefaultCountry;
+  }
+
+  bool _isEmailValidOrEmpty(String value) {
+    final trimmed = value.trim();
+    if (trimmed.isEmpty) return true;
+    return _emailRegex.hasMatch(trimmed);
   }
 
   @override
@@ -279,9 +397,11 @@ class _CompanyPairSectionState extends State<_CompanyPairSection> {
     _phoneCtrl = TextEditingController(
       text: c != null ? _digitsOnlyMax(c.contactNumber, 10) : '',
     );
-    _gstCtrl = TextEditingController(text: c?.gstNumber ?? '');
-    _selectedCountry =
-        (c != null && kAllCountries.contains(c.country)) ? c.country : null;
+    _emailCtrl = TextEditingController(text: c?.emailAddress ?? '');
+    _gstCtrl = TextEditingController(
+      text: c != null ? _alphanumericUpperMax(c.gstNumber, 15) : '',
+    );
+    _selectedCountry = _resolveCountry(c?.country);
     _logoBase64 = c?.logoBase64 ?? '';
 
     _staffEmailCtrls = [];
@@ -309,6 +429,7 @@ class _CompanyPairSectionState extends State<_CompanyPairSection> {
     for (final ctrl in [_nameCtrl, _addressCtrl, _pinCtrl, _phoneCtrl]) {
       ctrl.addListener(_onFormChanged);
     }
+    _emailCtrl.addListener(_onEmailChanged);
   }
 
   @override
@@ -322,9 +443,9 @@ class _CompanyPairSectionState extends State<_CompanyPairSection> {
       _addressCtrl.text = updated.address;
       _pinCtrl.text = _digitsOnlyMax(updated.pinCode, 6);
       _phoneCtrl.text = _digitsOnlyMax(updated.contactNumber, 10);
-      _gstCtrl.text = updated.gstNumber;
-      _selectedCountry =
-          kAllCountries.contains(updated.country) ? updated.country : null;
+      _emailCtrl.text = updated.emailAddress;
+      _gstCtrl.text = _alphanumericUpperMax(updated.gstNumber, 15);
+      _selectedCountry = _resolveCountry(updated.country);
       if (!_logoDirty) {
         _logoBase64 = updated.logoBase64;
       }
@@ -345,12 +466,20 @@ class _CompanyPairSectionState extends State<_CompanyPairSection> {
     }
   }
 
+  void _onEmailChanged() {
+    if (!mounted) return;
+    if (_showEmailError && _isEmailValidOrEmpty(_emailCtrl.text)) {
+      setState(() => _showEmailError = false);
+    }
+  }
+
   @override
   void dispose() {
     _nameCtrl.dispose();
     _addressCtrl.dispose();
     _pinCtrl.dispose();
     _phoneCtrl.dispose();
+    _emailCtrl.dispose();
     _gstCtrl.dispose();
     for (final c in _staffEmailCtrls) {
       c.dispose();
@@ -363,7 +492,7 @@ class _CompanyPairSectionState extends State<_CompanyPairSection> {
         _addressCtrl.text.trim().isNotEmpty &&
         _pinCtrl.text.trim().isNotEmpty &&
         _phoneCtrl.text.trim().isNotEmpty &&
-        (_selectedCountry != null && _selectedCountry!.isNotEmpty);
+        _selectedCountry.isNotEmpty;
   }
 
   Future<void> _pickLogo() async {
@@ -411,13 +540,21 @@ class _CompanyPairSectionState extends State<_CompanyPairSection> {
 
   Future<void> _saveTile1() async {
     if (_savingTile1) return;
-    if (!_areMandatoryFieldsFilled) {
-      setState(() => _showMandatoryWarning = true);
+
+    final bool missingMandatory = !_areMandatoryFieldsFilled;
+    final bool invalidEmail = !_isEmailValidOrEmpty(_emailCtrl.text);
+
+    if (missingMandatory || invalidEmail) {
+      setState(() {
+        _showMandatoryWarning = missingMandatory;
+        _showEmailError = invalidEmail;
+      });
       return;
     }
 
     setState(() {
       _showMandatoryWarning = false;
+      _showEmailError = false;
       _savingTile1 = true;
     });
 
@@ -426,10 +563,11 @@ class _CompanyPairSectionState extends State<_CompanyPairSection> {
       id: widget.company?.id,
       businessName: _nameCtrl.text.trim(),
       contactNumber: _phoneCtrl.text.trim(),
-      gstNumber: _gstCtrl.text.trim(),
+      gstNumber: _gstCtrl.text.trim().toUpperCase(),
+      emailAddress: _emailCtrl.text.trim().toLowerCase(),
       address: _addressCtrl.text.trim(),
       pinCode: _pinCtrl.text.trim(),
-      country: _selectedCountry!,
+      country: _selectedCountry,
       logoBase64: _logoDirty ? _logoBase64 : null,
     );
 
@@ -462,7 +600,7 @@ class _CompanyPairSectionState extends State<_CompanyPairSection> {
       final email = _staffEmailCtrls[i].text.trim().toLowerCase();
       final role = (_staffRoles[i] ?? '').trim();
       if (email.isEmpty && role.isEmpty) continue;
-      if (email.isEmpty || !email.contains('@')) {
+      if (email.isEmpty || !_emailRegex.hasMatch(email)) {
         _showSnack(
           'Row ${i + 2}: Please enter a valid Email Id.',
           isError: true,
@@ -565,25 +703,101 @@ class _CompanyPairSectionState extends State<_CompanyPairSection> {
     );
   }
 
+  InputDecoration _scaledDecoration({
+    required String labelText,
+    String? hintText,
+    String? prefixText,
+    Widget? suffixIcon,
+    bool alwaysFloat = true,
+    bool isError = false,
+    required double scale,
+  }) {
+    final double padH = (12.0 * scale).clamp(8.0, 14.0);
+    final double padV = (10.0 * scale).clamp(5.0, 12.0);
+    final double labelFont = (12.5 * scale).clamp(9.5, 13.0);
+    final double hintFont = (12.5 * scale).clamp(9.5, 13.0);
+
+    final borderSide = BorderSide(
+      color: isError ? AppColors.danger : AppColors.cardBorder,
+      width: isError ? 1.4 : 1.0,
+    );
+    final focusedSide = BorderSide(
+      color: isError ? AppColors.danger : AppColors.primaryTeal,
+      width: 1.6,
+    );
+
+    return InputDecoration(
+      labelText: labelText,
+      hintText: hintText,
+      counterText: '',
+      isDense: true,
+      floatingLabelBehavior: alwaysFloat
+          ? FloatingLabelBehavior.always
+          : FloatingLabelBehavior.auto,
+      prefixText: prefixText,
+      prefixStyle: TextStyle(
+        color: AppColors.primaryTeal,
+        fontWeight: FontWeight.w700,
+        fontSize: (13.0 * scale).clamp(10.0, 13.5),
+      ),
+      suffixIcon: suffixIcon,
+      suffixIconConstraints: BoxConstraints(
+        minWidth: (32.0 * scale).clamp(24.0, 38.0),
+        minHeight: (28.0 * scale).clamp(22.0, 34.0),
+      ),
+      labelStyle: TextStyle(
+        color: isError ? AppColors.danger : AppColors.textMuted,
+        fontSize: labelFont,
+        fontWeight: FontWeight.w600,
+      ),
+      floatingLabelStyle: TextStyle(
+        color: isError ? AppColors.danger : AppColors.textMuted,
+        fontSize: labelFont,
+        fontWeight: FontWeight.w600,
+      ),
+      hintStyle: TextStyle(
+        color: AppColors.textMuted.withValues(alpha: 0.6),
+        fontSize: hintFont,
+      ),
+      contentPadding: EdgeInsets.symmetric(horizontal: padH, vertical: padV),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(AppLayout.radiusSm),
+        borderSide: borderSide,
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(AppLayout.radiusSm),
+        borderSide: focusedSide,
+      ),
+      disabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(AppLayout.radiusSm),
+        borderSide: const BorderSide(color: AppColors.surfaceSage),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final company = widget.company;
     final showTile2 = company != null && widget.isMasterAdmin;
-    final isWide =
-        MediaQuery.of(context).size.width >= AppLayout.companyWideBreakpoint;
+    final double scale = widget.scale;
+    final double gap = (16.0 * scale).clamp(8.0, 16.0);
 
-    final tile1 = _buildTile1Card();
-    final tile2 = showTile2 ? _buildTile2Card(company) : null;
+    final tile1 = _buildTile1Card(scale: scale);
+    final tile2 = showTile2 ? _buildTile2Card(company, scale: scale) : null;
 
-    if (isWide && tile2 != null) {
+    if (widget.isDesktopFit && tile2 != null) {
       return Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Expanded(flex: 56, child: tile1),
-          const SizedBox(width: 16),
+          SizedBox(width: gap),
           Expanded(flex: 44, child: tile2),
         ],
       );
+    }
+
+    if (widget.isDesktopFit) {
+      return tile1;
     }
 
     return Column(
@@ -598,11 +812,24 @@ class _CompanyPairSectionState extends State<_CompanyPairSection> {
     );
   }
 
-  Widget _buildTile1Card() {
+  Widget _buildTile1Card({required double scale}) {
     final company = widget.company;
     final isNew = company == null;
     final isBusinessNameEditable = isNew || widget.isMasterAdmin;
     final dialPrefix = dialCodeForCountry(_selectedCountry);
+
+    final double headerPadH = (16.0 * scale).clamp(10.0, 16.0);
+    final double headerPadV = (11.0 * scale).clamp(6.0, 12.0);
+    final double headerFont = (14.5 * scale).clamp(11.5, 15.0);
+    final double bodyPad = (16.0 * scale).clamp(8.0, 18.0);
+    final double rowGap = (11.0 * scale).clamp(5.0, 12.0);
+    final double colGap = (10.0 * scale).clamp(6.0, 12.0);
+    final double inputFont = (13.5 * scale).clamp(10.5, 14.0);
+    final double btnFont = (13.0 * scale).clamp(10.5, 14.0);
+    final double btnPadH = (16.0 * scale).clamp(10.0, 18.0);
+    final double btnPadV = (11.0 * scale).clamp(6.0, 13.0);
+    final double logoBoxSize = (62.0 * scale).clamp(40.0, 66.0);
+    final double logoColWidth = (142.0 * scale).clamp(102.0, 150.0);
 
     Uint8List? logoBytes;
     if (_logoBase64.isNotEmpty) {
@@ -612,18 +839,19 @@ class _CompanyPairSectionState extends State<_CompanyPairSection> {
     }
 
     final logoPanel = Container(
-      padding: const EdgeInsets.all(12),
+      padding: EdgeInsets.all((10.0 * scale).clamp(6.0, 12.0)),
       decoration: AppDecorations.standardCard(
         radius: AppLayout.radiusMd,
         color: AppColors.backgroundCream,
         borderWidth: 1.0,
       ),
       child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
         mainAxisSize: MainAxisSize.min,
         children: [
           Container(
-            width: 64,
-            height: 64,
+            width: logoBoxSize,
+            height: logoBoxSize,
             decoration: AppDecorations.accentCard(
               radius: AppLayout.radiusMd,
               borderWidth: 1.5,
@@ -631,42 +859,48 @@ class _CompanyPairSectionState extends State<_CompanyPairSection> {
             clipBehavior: Clip.antiAlias,
             child: logoBytes != null
                 ? Image.memory(logoBytes, fit: BoxFit.cover)
-                : const Icon(
+                : Icon(
                     Icons.image_outlined,
                     color: AppColors.primaryTeal,
-                    size: 30,
+                    size: (28.0 * scale).clamp(18.0, 30.0),
                   ),
           ),
-          const SizedBox(height: 8),
-          const Text(
+          SizedBox(height: (7.0 * scale).clamp(3.0, 8.0)),
+          Text(
             'Company Logo',
             textAlign: TextAlign.center,
             style: TextStyle(
               fontWeight: FontWeight.w700,
-              fontSize: 12.5,
+              fontSize: (12.0 * scale).clamp(9.5, 12.5),
               color: AppColors.textDark,
             ),
           ),
-          const SizedBox(height: 2),
-          const Text(
+          SizedBox(height: (2.0 * scale).clamp(1.0, 2.0)),
+          Text(
             'PNG or JPG only',
             textAlign: TextAlign.center,
             style: TextStyle(
-              fontSize: 11,
+              fontSize: (10.5 * scale).clamp(8.5, 11.0),
               color: AppColors.textMuted,
             ),
           ),
-          const SizedBox(height: 8),
+          SizedBox(height: (7.0 * scale).clamp(4.0, 8.0)),
           OutlinedButton.icon(
             onPressed: _pickLogo,
-            icon: const Icon(Icons.upload_file_rounded, size: 15),
+            icon: Icon(
+              Icons.upload_file_rounded,
+              size: (14.0 * scale).clamp(11.0, 15.0),
+            ),
             label: const Text('Upload'),
             style: OutlinedButton.styleFrom(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              padding: EdgeInsets.symmetric(
+                horizontal: (10.0 * scale).clamp(7.0, 12.0),
+                vertical: (6.0 * scale).clamp(4.0, 8.0),
+              ),
               minimumSize: Size.zero,
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              textStyle: const TextStyle(
-                fontSize: 12.5,
+              textStyle: TextStyle(
+                fontSize: (11.5 * scale).clamp(9.5, 12.5),
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -679,14 +913,15 @@ class _CompanyPairSectionState extends State<_CompanyPairSection> {
       controller: _pinCtrl,
       keyboardType: TextInputType.number,
       maxLength: 6,
+      style: TextStyle(fontSize: inputFont, color: AppColors.textDark),
       inputFormatters: [
         FilteringTextInputFormatter.digitsOnly,
         LengthLimitingTextInputFormatter(6),
       ],
-      decoration: const InputDecoration(
+      decoration: _scaledDecoration(
         labelText: 'Pin Code*',
         hintText: '6 digits',
-        counterText: '',
+        scale: scale,
       ),
     );
 
@@ -694,29 +929,16 @@ class _CompanyPairSectionState extends State<_CompanyPairSection> {
       controller: _phoneCtrl,
       keyboardType: TextInputType.number,
       maxLength: 10,
+      style: TextStyle(fontSize: inputFont, color: AppColors.textDark),
       inputFormatters: [
         FilteringTextInputFormatter.digitsOnly,
         LengthLimitingTextInputFormatter(10),
       ],
-      decoration: InputDecoration(
+      decoration: _scaledDecoration(
         labelText: 'Business Contact Number*',
         hintText: '10 digits',
-        counterText: '',
         prefixText: dialPrefix.isNotEmpty ? '$dialPrefix ' : null,
-        prefixStyle: const TextStyle(
-          color: AppColors.primaryTeal,
-          fontWeight: FontWeight.w700,
-          fontSize: 13.5,
-        ),
-      ),
-    );
-
-    final gstField = TextField(
-      controller: _gstCtrl,
-      textCapitalization: TextCapitalization.characters,
-      decoration: const InputDecoration(
-        labelText: 'GST Number',
-        hintText: 'Optional GSTIN',
+        scale: scale,
       ),
     );
 
@@ -724,57 +946,238 @@ class _CompanyPairSectionState extends State<_CompanyPairSection> {
       onTap: _openCountryPicker,
       borderRadius: BorderRadius.circular(AppLayout.radiusSm),
       child: InputDecorator(
-        isEmpty: _selectedCountry == null,
-        decoration: const InputDecoration(
+        isEmpty: false,
+        decoration: _scaledDecoration(
           labelText: 'Country*',
+          scale: scale,
           suffixIcon: Icon(
             Icons.arrow_drop_down_rounded,
+            size: (20.0 * scale).clamp(16.0, 22.0),
             color: AppColors.primaryTeal,
           ),
         ),
         child: Text(
-          _selectedCountry ?? '',
+          _selectedCountry,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
-            fontSize: 14,
+          style: TextStyle(
+            fontSize: inputFont,
             color: AppColors.textDark,
           ),
         ),
       ),
     );
 
-    final rightAlignedFields = Column(
-      crossAxisAlignment: CrossAxisAlignment.end,
+    final emailField = TextField(
+      controller: _emailCtrl,
+      keyboardType: TextInputType.emailAddress,
+      style: TextStyle(fontSize: inputFont, color: AppColors.textDark),
+      decoration: _scaledDecoration(
+        labelText: 'Email Address',
+        hintText: 'clinic@example.com',
+        isError: _showEmailError,
+        scale: scale,
+      ),
+    );
+
+    final gstField = TextField(
+      controller: _gstCtrl,
+      maxLength: 15,
+      textCapitalization: TextCapitalization.characters,
+      style: TextStyle(fontSize: inputFont, color: AppColors.textDark),
+      inputFormatters: [
+        _AlphanumericUpperFormatter(maxLength: 15),
+      ],
+      decoration: _scaledDecoration(
+        labelText: 'GST Number',
+        hintText: '15-character alphanumeric (optional)',
+        scale: scale,
+      ),
+    );
+
+    // Item 8: Symmetrical 3-row block flush-aligned to the right of the Logo card
+    final rightFieldsBlock = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Row(
-          mainAxisAlignment: MainAxisAlignment.end,
           children: [
-            Flexible(
-              flex: 4,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 145),
-                child: pinField,
-              ),
-            ),
-            const SizedBox(width: 12),
-            Flexible(
-              flex: 6,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 220),
-                child: phoneField,
-              ),
-            ),
+            Expanded(flex: 4, child: pinField),
+            SizedBox(width: colGap),
+            Expanded(flex: 6, child: phoneField),
           ],
         ),
-        const SizedBox(height: 12),
+        SizedBox(height: rowGap),
         Row(
-          mainAxisAlignment: MainAxisAlignment.end,
           children: [
-            Expanded(flex: 5, child: gstField),
-            const SizedBox(width: 12),
-            Expanded(flex: 5, child: countryField),
+            Expanded(flex: 4, child: countryField),
+            SizedBox(width: colGap),
+            Expanded(flex: 6, child: emailField),
           ],
         ),
+        SizedBox(height: rowGap),
+        gstField,
+      ],
+    );
+
+    final String? validationErrorText = _showMandatoryWarning
+        ? 'Please complete all mandatory fields before updating Business'
+        : (_showEmailError ? 'Please enter a valid Email Address' : null);
+
+    final formBody = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // 1. Business Name*
+        TextField(
+          controller: _nameCtrl,
+          enabled: isBusinessNameEditable,
+          style: TextStyle(fontSize: inputFont, color: AppColors.textDark),
+          decoration: _scaledDecoration(
+            labelText: 'Business Name*',
+            hintText: 'Enter clinic or business name',
+            scale: scale,
+            suffixIcon: isBusinessNameEditable
+                ? null
+                : Tooltip(
+                    message:
+                        'Locked — only the Constant Admin can edit Business Name',
+                    child: Icon(
+                      Icons.lock_outline_rounded,
+                      size: (17.0 * scale).clamp(14.0, 18.0),
+                      color: AppColors.mutedGold,
+                    ),
+                  ),
+          ),
+        ),
+        SizedBox(height: rowGap),
+
+        // 2. Business Address*
+        TextField(
+          controller: _addressCtrl,
+          maxLines: scale < 0.72 ? 1 : 2,
+          style: TextStyle(fontSize: inputFont, color: AppColors.textDark),
+          decoration: _scaledDecoration(
+            labelText: 'Business Address*',
+            hintText: 'Street, locality, city, state',
+            scale: scale,
+          ),
+        ),
+        SizedBox(height: rowGap),
+
+        // 3. Left Logo Upload + Symmetrical Right Block (Pin, Phone, Country, Email, GST)
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final sideBySide = constraints.maxWidth >= 460;
+            if (sideBySide) {
+              return IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SizedBox(width: logoColWidth, child: logoPanel),
+                    SizedBox(width: (14.0 * scale).clamp(8.0, 16.0)),
+                    Expanded(
+                      child: Align(
+                        alignment: Alignment.center,
+                        child: rightFieldsBlock,
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            }
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                rightFieldsBlock,
+                const SizedBox(height: 12),
+                logoPanel,
+              ],
+            );
+          },
+        ),
+
+        if (widget.isDesktopFit)
+          const Spacer()
+        else
+          SizedBox(height: rowGap + 4),
+
+        // Bottom Action Buttons
+        Wrap(
+          spacing: 12,
+          runSpacing: 8,
+          alignment: WrapAlignment.spaceBetween,
+          children: [
+            ElevatedButton.icon(
+              onPressed: _savingTile1 ? null : _saveTile1,
+              icon: Icon(
+                Icons.save_outlined,
+                size: (17.0 * scale).clamp(14.0, 18.0),
+              ),
+              label: Text(
+                'Update Company Details',
+                style: TextStyle(fontSize: btnFont),
+              ),
+              style: ElevatedButton.styleFrom(
+                padding: EdgeInsets.symmetric(
+                  horizontal: btnPadH,
+                  vertical: btnPadV,
+                ),
+                minimumSize: Size.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+            ),
+            if (!isNew && widget.isMasterAdmin)
+              OutlinedButton.icon(
+                onPressed: _deleting ? null : _confirmAndDeleteCompany,
+                icon: Icon(
+                  Icons.delete_forever_outlined,
+                  size: (17.0 * scale).clamp(14.0, 18.0),
+                  color: AppColors.danger,
+                ),
+                label: Text(
+                  'Delete Company',
+                  style: TextStyle(
+                    color: AppColors.danger,
+                    fontSize: btnFont,
+                  ),
+                ),
+                style: OutlinedButton.styleFrom(
+                  side: const BorderSide(color: AppColors.danger),
+                  padding: EdgeInsets.symmetric(
+                    horizontal: btnPadH,
+                    vertical: btnPadV,
+                  ),
+                  minimumSize: Size.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+              ),
+          ],
+        ),
+
+        if (validationErrorText != null) ...[
+          SizedBox(height: (6.0 * scale).clamp(4.0, 8.0)),
+          Row(
+            children: [
+              Icon(
+                Icons.error_outline_rounded,
+                size: (15.0 * scale).clamp(12.0, 16.0),
+                color: AppColors.danger,
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  validationErrorText,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: (12.0 * scale).clamp(9.5, 12.5),
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.danger,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
       ],
     );
 
@@ -786,28 +1189,30 @@ class _CompanyPairSectionState extends State<_CompanyPairSection> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Tile 1 Header — strictly active company name only (Prompt 1b & 1d)
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            padding: EdgeInsets.symmetric(
+              horizontal: headerPadH,
+              vertical: headerPadV,
+            ),
             decoration: AppDecorations.bannerHeader(
               topRadius: AppLayout.radiusCard,
               borderWidth: 1.8,
             ),
             child: Row(
               children: [
-                const Icon(
+                Icon(
                   Icons.store_mall_directory_rounded,
                   color: AppColors.softGold,
-                  size: 20,
+                  size: (19.0 * scale).clamp(15.0, 20.0),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
                     company != null ? company.businessName : 'New Company',
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: AppColors.backgroundCream,
                       fontWeight: FontWeight.w700,
-                      fontSize: 15,
+                      fontSize: headerFont,
                     ),
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -815,135 +1220,166 @@ class _CompanyPairSectionState extends State<_CompanyPairSection> {
               ],
             ),
           ),
-
-          // Tile 1 Form Body (Prompt 1f)
-          Padding(
-            padding: AppLayout.cardPadding,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                TextField(
-                  controller: _nameCtrl,
-                  enabled: isBusinessNameEditable,
-                  decoration: InputDecoration(
-                    labelText: 'Business Name*',
-                    hintText: 'Enter clinic or business name',
-                    suffixIcon: isBusinessNameEditable
-                        ? null
-                        : const Tooltip(
-                            message:
-                                'Locked — only the Constant Admin can edit Business Name',
-                            child: Icon(
-                              Icons.lock_outline_rounded,
-                              size: 18,
-                              color: AppColors.mutedGold,
-                            ),
-                          ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-
-                // Business Address immediately after Business Name
-                TextField(
-                  controller: _addressCtrl,
-                  maxLines: 2,
-                  decoration: const InputDecoration(
-                    labelText: 'Business Address*',
-                    hintText: 'Street, locality, city, state',
-                  ),
-                ),
-                const SizedBox(height: 14),
-
-                // Left Logo Box + Right-aligned (Pin Code & Phone) + (GST & Country)
-                LayoutBuilder(
-                  builder: (context, constraints) {
-                    final sideBySide = constraints.maxWidth >= 520;
-                    if (sideBySide) {
-                      return Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          SizedBox(width: 148, child: logoPanel),
-                          const SizedBox(width: 16),
-                          Expanded(child: rightAlignedFields),
-                        ],
-                      );
-                    }
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        rightAlignedFields,
-                        const SizedBox(height: 14),
-                        logoPanel,
-                      ],
-                    );
-                  },
-                ),
-
-                const SizedBox(height: 16),
-
-                // Bottom Action Buttons
-                Wrap(
-                  spacing: 12,
-                  runSpacing: 10,
-                  alignment: WrapAlignment.spaceBetween,
-                  children: [
-                    ElevatedButton.icon(
-                      onPressed: _savingTile1 ? null : _saveTile1,
-                      icon: const Icon(Icons.save_outlined, size: 18),
-                      label: const Text('Update Company Details'),
-                    ),
-                    if (!isNew && widget.isMasterAdmin)
-                      OutlinedButton.icon(
-                        onPressed: _deleting ? null : _confirmAndDeleteCompany,
-                        icon: const Icon(
-                          Icons.delete_forever_outlined,
-                          size: 18,
-                          color: AppColors.danger,
-                        ),
-                        label: const Text(
-                          'Delete Company',
-                          style: TextStyle(color: AppColors.danger),
-                        ),
-                        style: OutlinedButton.styleFrom(
-                          side: const BorderSide(color: AppColors.danger),
-                        ),
-                      ),
-                  ],
-                ),
-
-                // Mandatory Field Warning Underneath (Prompt 3)
-                if (_showMandatoryWarning) ...[
-                  const SizedBox(height: 10),
-                  const Row(
-                    children: [
-                      Icon(
-                        Icons.error_outline_rounded,
-                        size: 16,
-                        color: AppColors.danger,
-                      ),
-                      SizedBox(width: 6),
-                      Expanded(
-                        child: Text(
-                          'Please complete all mandatory fields before updating Business',
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.danger,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ],
+          if (widget.isDesktopFit)
+            Expanded(
+              child: Padding(
+                padding: EdgeInsets.all(bodyPad),
+                child: formBody,
+              ),
+            )
+          else
+            Padding(
+              padding: EdgeInsets.all(bodyPad),
+              child: formBody,
             ),
-          ),
         ],
       ),
     );
   }
 
-  Widget _buildTile2Card(CompanyModel company) {
+  Widget _buildTile2Card(CompanyModel company, {required double scale}) {
+    final double headerPadH = (16.0 * scale).clamp(10.0, 16.0);
+    final double headerPadV = (11.0 * scale).clamp(6.0, 12.0);
+    final double headerFont = (14.5 * scale).clamp(11.5, 15.0);
+    final double bodyPad = (16.0 * scale).clamp(8.0, 18.0);
+    final double rowGap = (10.0 * scale).clamp(5.0, 11.0);
+    final double colGap = (10.0 * scale).clamp(6.0, 10.0);
+    final double inputFont = (13.0 * scale).clamp(10.0, 13.5);
+    final double btnFont = (13.0 * scale).clamp(10.5, 14.0);
+    final double btnPadH = (16.0 * scale).clamp(10.0, 18.0);
+    final double btnPadV = (11.0 * scale).clamp(6.0, 13.0);
+
+    final tile2Body = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          'Only emails listed below can handle the roles of this Company when logged in',
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontSize: (12.0 * scale).clamp(9.5, 12.5),
+            color: AppColors.textMuted,
+            height: 1.35,
+          ),
+        ),
+        SizedBox(height: (12.0 * scale).clamp(6.0, 14.0)),
+
+        // Row 1: Pre-filled & Disabled Constant Admin
+        _buildRoleRow(
+          colGap: colGap,
+          emailField: TextFormField(
+            initialValue: company.adminEmail.isNotEmpty
+                ? company.adminEmail
+                : widget.appState.userEmail,
+            enabled: false,
+            style: TextStyle(fontSize: inputFont, color: AppColors.textMuted),
+            decoration: _scaledDecoration(
+              labelText: 'Email Id. 1 (Admin)',
+              scale: scale,
+              suffixIcon: Icon(
+                Icons.verified_user_rounded,
+                size: (15.0 * scale).clamp(13.0, 16.0),
+                color: AppColors.mutedGold,
+              ),
+            ),
+          ),
+          roleField: TextFormField(
+            initialValue: 'Admin',
+            enabled: false,
+            style: TextStyle(fontSize: inputFont, color: AppColors.textMuted),
+            decoration: _scaledDecoration(
+              labelText: 'Role',
+              scale: scale,
+            ),
+          ),
+        ),
+        SizedBox(height: rowGap),
+
+        // Rows 2-5: Up to 4 staff emails + Role dropdown
+        for (int i = 0; i < 4; i++) ...[
+          _buildRoleRow(
+            colGap: colGap,
+            emailField: TextField(
+              controller: _staffEmailCtrls[i],
+              keyboardType: TextInputType.emailAddress,
+              style: TextStyle(fontSize: inputFont, color: AppColors.textDark),
+              decoration: _scaledDecoration(
+                labelText: 'Email Id. ${i + 2}',
+                hintText: 'staff@example.com',
+                alwaysFloat: false,
+                scale: scale,
+              ),
+            ),
+            roleField: InputDecorator(
+              isEmpty: _staffRoles[i] == null,
+              decoration: _scaledDecoration(
+                labelText: 'Role',
+                alwaysFloat: false,
+                scale: scale,
+              ),
+              child: DropdownButtonHideUnderline(
+                child: DropdownButton<String>(
+                  value: _staffRoles[i],
+                  isExpanded: true,
+                  isDense: true,
+                  dropdownColor: AppColors.backgroundCream,
+                  icon: Icon(
+                    Icons.arrow_drop_down_rounded,
+                    size: (19.0 * scale).clamp(15.0, 21.0),
+                    color: AppColors.primaryTeal,
+                  ),
+                  items: kStaffRoles
+                      .map(
+                        (role) => _StringMenuItem(
+                          value: role,
+                          child: Text(
+                            role,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: inputFont,
+                              color: AppColors.textDark,
+                            ),
+                          ),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: (val) {
+                    setState(() => _staffRoles[i] = val);
+                  },
+                ),
+              ),
+            ),
+          ),
+          if (i < 3) SizedBox(height: rowGap),
+        ],
+
+        if (widget.isDesktopFit)
+          const Spacer()
+        else
+          SizedBox(height: rowGap + 6),
+
+        Align(
+          alignment: Alignment.centerRight,
+          child: ElevatedButton.icon(
+            onPressed: _savingTile2 ? null : _saveTile2Roles,
+            icon: Icon(
+              Icons.group_add_outlined,
+              size: (17.0 * scale).clamp(14.0, 18.0),
+            ),
+            label: Text('Assign Role', style: TextStyle(fontSize: btnFont)),
+            style: ElevatedButton.styleFrom(
+              padding: EdgeInsets.symmetric(
+                horizontal: btnPadH,
+                vertical: btnPadV,
+              ),
+              minimumSize: Size.zero,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+          ),
+        ),
+      ],
+    );
+
     return Container(
       decoration: AppDecorations.accentCard(
         radius: AppLayout.radiusCardLg,
@@ -952,9 +1388,11 @@ class _CompanyPairSectionState extends State<_CompanyPairSection> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Tile 2 Header — strictly "Assign Role in <company_name>" (Prompt 1c)
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            padding: EdgeInsets.symmetric(
+              horizontal: headerPadH,
+              vertical: headerPadV,
+            ),
             decoration: AppDecorations.bannerHeader(
               topRadius: AppLayout.radiusCard,
               borderWidth: 1.8,
@@ -962,158 +1400,82 @@ class _CompanyPairSectionState extends State<_CompanyPairSection> {
             ),
             child: Row(
               children: [
-                const Icon(
+                Icon(
                   Icons.admin_panel_settings_outlined,
                   color: AppColors.mutedGold,
-                  size: 20,
+                  size: (19.0 * scale).clamp(15.0, 20.0),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
                     'Assign Role in ${company.businessName}',
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: AppColors.backgroundCream,
                       fontWeight: FontWeight.w700,
-                      fontSize: 14.5,
+                      fontSize: headerFont,
                     ),
                   ),
                 ),
               ],
             ),
           ),
-          Padding(
-            padding: AppLayout.cardPadding,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // Prompt 1i exact subtitle
-                const Text(
-                  'Only emails listed below can handle the roles of this Company when logged in',
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    color: AppColors.textMuted,
-                    height: 1.4,
-                  ),
-                ),
-                const SizedBox(height: 14),
-
-                // Row 1: Pre-filled & Disabled Constant Admin
-                _buildRoleRow(
-                  emailField: TextFormField(
-                    initialValue: company.adminEmail.isNotEmpty
-                        ? company.adminEmail
-                        : widget.appState.userEmail,
-                    enabled: false,
-                    decoration: const InputDecoration(
-                      labelText: 'Email Id. 1 (Admin)',
-                      suffixIcon: Icon(
-                        Icons.verified_user_rounded,
-                        size: 16,
-                        color: AppColors.mutedGold,
-                      ),
-                    ),
-                  ),
-                  roleField: TextFormField(
-                    initialValue: 'Admin',
-                    enabled: false,
-                    decoration: const InputDecoration(
-                      labelText: 'Role',
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 10),
-
-                // Rows 2-5: Up to 4 staff emails + Role dropdown (Prompt 1h)
-                for (int i = 0; i < 4; i++) ...[
-                  _buildRoleRow(
-                    emailField: TextField(
-                      controller: _staffEmailCtrls[i],
-                      keyboardType: TextInputType.emailAddress,
-                      decoration: InputDecoration(
-                        labelText: 'Email Id. ${i + 2}',
-                        hintText: 'staff@example.com',
-                      ),
-                    ),
-                    roleField: InputDecorator(
-                      isEmpty: _staffRoles[i] == null,
-                      decoration: const InputDecoration(
-                        labelText: 'Role',
-                        contentPadding: EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 4,
-                        ),
-                      ),
-                      child: DropdownButtonHideUnderline(
-                        child: DropdownButton<String>(
-                          value: _staffRoles[i],
-                          isExpanded: true,
-                          dropdownColor: AppColors.backgroundCream,
-                          hint: const Text(
-                            'Role',
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: AppColors.textMuted,
-                            ),
-                          ),
-                          items: kStaffRoles
-                              .map(
-                                (role) => DropdownMenuItem<String>(
-                                  value: role,
-                                  child: Text(
-                                    role,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      fontSize: 13.5,
-                                      color: AppColors.textDark,
-                                    ),
-                                  ),
-                                ),
-                              )
-                              .toList(),
-                          onChanged: (val) {
-                            setState(() => _staffRoles[i] = val);
-                          },
-                        ),
-                      ),
-                    ),
-                  ),
-                  if (i < 3) const SizedBox(height: 10),
-                ],
-
-                const SizedBox(height: 18),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: ElevatedButton.icon(
-                    onPressed: _savingTile2 ? null : _saveTile2Roles,
-                    icon: const Icon(Icons.group_add_outlined, size: 18),
-                    label: const Text('Assign Role'),
-                  ),
-                ),
-              ],
+          if (widget.isDesktopFit)
+            Expanded(
+              child: Padding(
+                padding: EdgeInsets.all(bodyPad),
+                child: tile2Body,
+              ),
+            )
+          else
+            Padding(
+              padding: EdgeInsets.all(bodyPad),
+              child: tile2Body,
             ),
-          ),
         ],
       ),
     );
   }
 
   Widget _buildRoleRow({
+    required double colGap,
     required Widget emailField,
     required Widget roleField,
   }) {
     return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         Expanded(flex: 6, child: emailField),
-        const SizedBox(width: 10),
+        SizedBox(width: colGap),
         Expanded(flex: 4, child: roleField),
       ],
     );
   }
 }
 
-/// Type-to-filter alphabetical Country Selector Dialog (Prompt 1g)
+/// Restricts GST Number input strictly to uppercase alphanumeric characters up to [maxLength].
+class _AlphanumericUpperFormatter extends TextInputFormatter {
+  final int maxLength;
+
+  const _AlphanumericUpperFormatter({required this.maxLength});
+
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    final cleaned =
+        newValue.text.replaceAll(RegExp(r'[^a-zA-Z0-9]'), '').toUpperCase();
+    final truncated =
+        cleaned.length > maxLength ? cleaned.substring(0, maxLength) : cleaned;
+    return TextEditingValue(
+      text: truncated,
+      selection: TextSelection.collapsed(offset: truncated.length),
+    );
+  }
+}
+
+/// Type-to-filter alphabetical Country Selector Dialog
 class _SearchableCountryDialog extends StatefulWidget {
   final String? selectedCountry;
 
