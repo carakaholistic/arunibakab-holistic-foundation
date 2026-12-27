@@ -42,7 +42,6 @@ class _CompanyScreenState extends State<CompanyScreen> {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        // Fit-to-screen adaptive mode for laptops & desktops (Item 6)
         final bool isDesktopFit =
             constraints.maxWidth >= 720 && constraints.maxHeight >= 340;
 
@@ -73,12 +72,12 @@ class _CompanyScreenState extends State<CompanyScreen> {
           );
         }
 
-        final double hScale = (constraints.maxHeight / 640.0).clamp(0.54, 1.08);
-        final double wScale = (constraints.maxWidth / 1140.0).clamp(0.58, 1.08);
+        final double hScale = (constraints.maxHeight / 540.0).clamp(0.56, 1.04);
+        final double wScale = (constraints.maxWidth / 1060.0).clamp(0.60, 1.04);
         final double scale = hScale < wScale ? hScale : wScale;
         final double padH = (16.0 * scale).clamp(8.0, 18.0);
         final double padV = (12.0 * scale).clamp(6.0, 14.0);
-        final double gap = (14.0 * scale).clamp(6.0, 16.0);
+        final double gap = (14.0 * scale).clamp(8.0, 16.0);
 
         return Padding(
           padding: EdgeInsets.fromLTRB(padH, padV, padH, padV),
@@ -94,13 +93,29 @@ class _CompanyScreenState extends State<CompanyScreen> {
               ),
               SizedBox(height: gap),
               Expanded(
-                child: _buildWorkspaceBody(
-                  companies: companies,
-                  activeCompany: activeCompany,
-                  isMasterAdmin: isMasterAdmin,
-                  showingBlankNew: showingBlankNew,
-                  isDesktopFit: true,
-                  scale: scale,
+                child: LayoutBuilder(
+                  builder: (ctx, bodyConstraints) {
+                    final double maxBalancedHeight = 500.0;
+                    final double cardHeight =
+                        bodyConstraints.maxHeight > maxBalancedHeight
+                            ? maxBalancedHeight
+                            : bodyConstraints.maxHeight;
+
+                    return Align(
+                      alignment: Alignment.topCenter,
+                      child: SizedBox(
+                        height: cardHeight,
+                        child: _buildWorkspaceBody(
+                          companies: companies,
+                          activeCompany: activeCompany,
+                          isMasterAdmin: isMasterAdmin,
+                          showingBlankNew: showingBlankNew,
+                          isDesktopFit: true,
+                          scale: scale,
+                        ),
+                      ),
+                    );
+                  },
                 ),
               ),
             ],
@@ -272,7 +287,6 @@ class _CompanyScreenState extends State<CompanyScreen> {
               ),
             ),
           ),
-          // Item 9: '+' button on right side of top bar with hover text (Admin only)
           if (isMasterAdmin) ...[
             SizedBox(width: (10.0 * scale).clamp(6.0, 12.0)),
             Tooltip(
@@ -349,7 +363,6 @@ class _CompanyPairSectionState extends State<_CompanyPairSection> {
   String _logoBase64 = '';
   bool _logoDirty = false;
 
-  // Tile 2: 4 assignable staff rows (Row 1 is locked Admin email)
   late final List<TextEditingController> _staffEmailCtrls;
   late final List<String?> _staffRoles;
   late final List<bool> _hadEmailText;
@@ -710,10 +723,13 @@ class _CompanyPairSectionState extends State<_CompanyPairSection> {
     Widget? suffixIcon,
     bool alwaysFloat = true,
     bool isError = false,
+    bool isDropdown = false,
     required double scale,
   }) {
     final double padH = (12.0 * scale).clamp(8.0, 14.0);
-    final double padV = (10.0 * scale).clamp(5.0, 12.0);
+    final double basePadV = (12.0 * scale).clamp(6.0, 13.5);
+    final double padV =
+        isDropdown ? (basePadV - 1.5).clamp(4.5, 12.0) : basePadV;
     final double labelFont = (12.5 * scale).clamp(9.5, 13.0);
     final double hintFont = (12.5 * scale).clamp(9.5, 13.0);
 
@@ -742,8 +758,8 @@ class _CompanyPairSectionState extends State<_CompanyPairSection> {
       ),
       suffixIcon: suffixIcon,
       suffixIconConstraints: BoxConstraints(
-        minWidth: (32.0 * scale).clamp(24.0, 38.0),
-        minHeight: (28.0 * scale).clamp(22.0, 34.0),
+        minWidth: (32.0 * scale).clamp(24.0, 36.0),
+        maxHeight: (22.0 * scale).clamp(18.0, 24.0),
       ),
       labelStyle: TextStyle(
         color: isError ? AppColors.danger : AppColors.textMuted,
@@ -780,7 +796,7 @@ class _CompanyPairSectionState extends State<_CompanyPairSection> {
     final company = widget.company;
     final showTile2 = company != null && widget.isMasterAdmin;
     final double scale = widget.scale;
-    final double gap = (16.0 * scale).clamp(8.0, 16.0);
+    final double gap = (16.0 * scale).clamp(10.0, 16.0);
 
     final tile1 = _buildTile1Card(scale: scale);
     final tile2 = showTile2 ? _buildTile2Card(company, scale: scale) : null;
@@ -819,17 +835,17 @@ class _CompanyPairSectionState extends State<_CompanyPairSection> {
     final dialPrefix = dialCodeForCountry(_selectedCountry);
 
     final double headerPadH = (16.0 * scale).clamp(10.0, 16.0);
-    final double headerPadV = (11.0 * scale).clamp(6.0, 12.0);
+    final double headerPadV = (11.0 * scale).clamp(7.0, 12.0);
     final double headerFont = (14.5 * scale).clamp(11.5, 15.0);
-    final double bodyPad = (16.0 * scale).clamp(8.0, 18.0);
-    final double rowGap = (11.0 * scale).clamp(5.0, 12.0);
-    final double colGap = (10.0 * scale).clamp(6.0, 12.0);
+    final double bodyPad = (18.0 * scale).clamp(10.0, 20.0);
+    final double subRowGap = (14.0 * scale).clamp(8.0, 16.0);
+    final double colGap = (12.0 * scale).clamp(7.0, 14.0);
     final double inputFont = (13.5 * scale).clamp(10.5, 14.0);
     final double btnFont = (13.0 * scale).clamp(10.5, 14.0);
-    final double btnPadH = (16.0 * scale).clamp(10.0, 18.0);
-    final double btnPadV = (11.0 * scale).clamp(6.0, 13.0);
-    final double logoBoxSize = (62.0 * scale).clamp(40.0, 66.0);
-    final double logoColWidth = (142.0 * scale).clamp(102.0, 150.0);
+    final double btnHeight = (40.0 * scale).clamp(30.0, 42.0);
+    final double btnPadH = (18.0 * scale).clamp(12.0, 20.0);
+    final double logoBoxSize = (64.0 * scale).clamp(40.0, 68.0);
+    final double logoColWidth = (148.0 * scale).clamp(104.0, 156.0);
 
     Uint8List? logoBytes;
     if (_logoBase64.isNotEmpty) {
@@ -839,73 +855,81 @@ class _CompanyPairSectionState extends State<_CompanyPairSection> {
     }
 
     final logoPanel = Container(
-      padding: EdgeInsets.all((10.0 * scale).clamp(6.0, 12.0)),
+      padding: EdgeInsets.all((12.0 * scale).clamp(6.0, 14.0)),
       decoration: AppDecorations.standardCard(
         radius: AppLayout.radiusMd,
         color: AppColors.backgroundCream,
         borderWidth: 1.0,
       ),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: logoBoxSize,
-            height: logoBoxSize,
-            decoration: AppDecorations.accentCard(
-              radius: AppLayout.radiusMd,
-              borderWidth: 1.5,
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: logoBytes != null
-                ? Image.memory(logoBytes, fit: BoxFit.cover)
-                : Icon(
-                    Icons.image_outlined,
-                    color: AppColors.primaryTeal,
-                    size: (28.0 * scale).clamp(18.0, 30.0),
+      child: Center(
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: logoBoxSize,
+                height: logoBoxSize,
+                decoration: AppDecorations.accentCard(
+                  radius: AppLayout.radiusMd,
+                  borderWidth: 1.5,
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: logoBytes != null
+                    ? Image.memory(logoBytes, fit: BoxFit.cover)
+                    : Icon(
+                        Icons.image_outlined,
+                        color: AppColors.primaryTeal,
+                        size: (28.0 * scale).clamp(18.0, 30.0),
+                      ),
+              ),
+              SizedBox(height: (8.0 * scale).clamp(4.0, 10.0)),
+              Text(
+                'Company Logo',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  fontSize: (12.5 * scale).clamp(10.0, 13.0),
+                  color: AppColors.textDark,
+                ),
+              ),
+              SizedBox(height: (2.0 * scale).clamp(1.0, 3.0)),
+              Text(
+                'PNG or JPG only',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: (11.0 * scale).clamp(9.0, 11.5),
+                  color: AppColors.textMuted,
+                ),
+              ),
+              SizedBox(height: (10.0 * scale).clamp(5.0, 12.0)),
+              SizedBox(
+                height: (34.0 * scale).clamp(26.0, 36.0),
+                child: OutlinedButton.icon(
+                  onPressed: _pickLogo,
+                  icon: Icon(
+                    Icons.upload_file_rounded,
+                    size: (15.0 * scale).clamp(12.0, 16.0),
                   ),
-          ),
-          SizedBox(height: (7.0 * scale).clamp(3.0, 8.0)),
-          Text(
-            'Company Logo',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontWeight: FontWeight.w700,
-              fontSize: (12.0 * scale).clamp(9.5, 12.5),
-              color: AppColors.textDark,
-            ),
-          ),
-          SizedBox(height: (2.0 * scale).clamp(1.0, 2.0)),
-          Text(
-            'PNG or JPG only',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: (10.5 * scale).clamp(8.5, 11.0),
-              color: AppColors.textMuted,
-            ),
-          ),
-          SizedBox(height: (7.0 * scale).clamp(4.0, 8.0)),
-          OutlinedButton.icon(
-            onPressed: _pickLogo,
-            icon: Icon(
-              Icons.upload_file_rounded,
-              size: (14.0 * scale).clamp(11.0, 15.0),
-            ),
-            label: const Text('Upload'),
-            style: OutlinedButton.styleFrom(
-              padding: EdgeInsets.symmetric(
-                horizontal: (10.0 * scale).clamp(7.0, 12.0),
-                vertical: (6.0 * scale).clamp(4.0, 8.0),
+                  label: const Text('Upload'),
+                  style: OutlinedButton.styleFrom(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: (14.0 * scale).clamp(10.0, 16.0),
+                      vertical: 0,
+                    ),
+                    minimumSize: Size(0, (34.0 * scale).clamp(26.0, 36.0)),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    textStyle: TextStyle(
+                      fontSize: (12.0 * scale).clamp(10.0, 12.5),
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
               ),
-              minimumSize: Size.zero,
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              textStyle: TextStyle(
-                fontSize: (11.5 * scale).clamp(9.5, 12.5),
-                fontWeight: FontWeight.w600,
-              ),
-            ),
+            ],
           ),
-        ],
+        ),
       ),
     );
 
@@ -994,7 +1018,6 @@ class _CompanyPairSectionState extends State<_CompanyPairSection> {
       ),
     );
 
-    // Item 8: Symmetrical 3-row block flush-aligned to the right of the Logo card
     final rightFieldsBlock = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1006,7 +1029,7 @@ class _CompanyPairSectionState extends State<_CompanyPairSection> {
             Expanded(flex: 6, child: phoneField),
           ],
         ),
-        SizedBox(height: rowGap),
+        SizedBox(height: subRowGap),
         Row(
           children: [
             Expanded(flex: 4, child: countryField),
@@ -1014,7 +1037,7 @@ class _CompanyPairSectionState extends State<_CompanyPairSection> {
             Expanded(flex: 6, child: emailField),
           ],
         ),
-        SizedBox(height: rowGap),
+        SizedBox(height: subRowGap),
         gstField,
       ],
     );
@@ -1023,136 +1046,67 @@ class _CompanyPairSectionState extends State<_CompanyPairSection> {
         ? 'Please complete all mandatory fields before updating Business'
         : (_showEmailError ? 'Please enter a valid Email Address' : null);
 
-    final formBody = Column(
+    final bottomActionSection = Column(
+      mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // 1. Business Name*
-        TextField(
-          controller: _nameCtrl,
-          enabled: isBusinessNameEditable,
-          style: TextStyle(fontSize: inputFont, color: AppColors.textDark),
-          decoration: _scaledDecoration(
-            labelText: 'Business Name*',
-            hintText: 'Enter clinic or business name',
-            scale: scale,
-            suffixIcon: isBusinessNameEditable
-                ? null
-                : Tooltip(
-                    message:
-                        'Locked — only the Constant Admin can edit Business Name',
-                    child: Icon(
-                      Icons.lock_outline_rounded,
-                      size: (17.0 * scale).clamp(14.0, 18.0),
-                      color: AppColors.mutedGold,
-                    ),
-                  ),
-          ),
-        ),
-        SizedBox(height: rowGap),
-
-        // 2. Business Address*
-        TextField(
-          controller: _addressCtrl,
-          maxLines: scale < 0.72 ? 1 : 2,
-          style: TextStyle(fontSize: inputFont, color: AppColors.textDark),
-          decoration: _scaledDecoration(
-            labelText: 'Business Address*',
-            hintText: 'Street, locality, city, state',
-            scale: scale,
-          ),
-        ),
-        SizedBox(height: rowGap),
-
-        // 3. Left Logo Upload + Symmetrical Right Block (Pin, Phone, Country, Email, GST)
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final sideBySide = constraints.maxWidth >= 460;
-            if (sideBySide) {
-              return IntrinsicHeight(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    SizedBox(width: logoColWidth, child: logoPanel),
-                    SizedBox(width: (14.0 * scale).clamp(8.0, 16.0)),
-                    Expanded(
-                      child: Align(
-                        alignment: Alignment.center,
-                        child: rightFieldsBlock,
-                      ),
-                    ),
-                  ],
-                ),
-              );
-            }
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                rightFieldsBlock,
-                const SizedBox(height: 12),
-                logoPanel,
-              ],
-            );
-          },
-        ),
-
-        if (widget.isDesktopFit)
-          const Spacer()
-        else
-          SizedBox(height: rowGap + 4),
-
-        // Bottom Action Buttons
         Wrap(
           spacing: 12,
           runSpacing: 8,
           alignment: WrapAlignment.spaceBetween,
           children: [
-            ElevatedButton.icon(
-              onPressed: _savingTile1 ? null : _saveTile1,
-              icon: Icon(
-                Icons.save_outlined,
-                size: (17.0 * scale).clamp(14.0, 18.0),
-              ),
-              label: Text(
-                'Update Company Details',
-                style: TextStyle(fontSize: btnFont),
-              ),
-              style: ElevatedButton.styleFrom(
-                padding: EdgeInsets.symmetric(
-                  horizontal: btnPadH,
-                  vertical: btnPadV,
+            SizedBox(
+              height: btnHeight,
+              child: ElevatedButton.icon(
+                onPressed: _savingTile1 ? null : _saveTile1,
+                icon: Icon(
+                  Icons.save_outlined,
+                  size: (17.0 * scale).clamp(14.0, 18.0),
                 ),
-                minimumSize: Size.zero,
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                label: Text(
+                  'Update Company Details',
+                  style: TextStyle(fontSize: btnFont),
+                ),
+                style: ElevatedButton.styleFrom(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: btnPadH,
+                    vertical: 0,
+                  ),
+                  minimumSize: Size(0, btnHeight),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
               ),
             ),
             if (!isNew && widget.isMasterAdmin)
-              OutlinedButton.icon(
-                onPressed: _deleting ? null : _confirmAndDeleteCompany,
-                icon: Icon(
-                  Icons.delete_forever_outlined,
-                  size: (17.0 * scale).clamp(14.0, 18.0),
-                  color: AppColors.danger,
-                ),
-                label: Text(
-                  'Delete Company',
-                  style: TextStyle(
+              SizedBox(
+                height: btnHeight,
+                child: OutlinedButton.icon(
+                  onPressed: _deleting ? null : _confirmAndDeleteCompany,
+                  icon: Icon(
+                    Icons.delete_forever_outlined,
+                    size: (17.0 * scale).clamp(14.0, 18.0),
                     color: AppColors.danger,
-                    fontSize: btnFont,
                   ),
-                ),
-                style: OutlinedButton.styleFrom(
-                  side: const BorderSide(color: AppColors.danger),
-                  padding: EdgeInsets.symmetric(
-                    horizontal: btnPadH,
-                    vertical: btnPadV,
+                  label: Text(
+                    'Delete Company',
+                    style: TextStyle(
+                      color: AppColors.danger,
+                      fontSize: btnFont,
+                    ),
                   ),
-                  minimumSize: Size.zero,
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  style: OutlinedButton.styleFrom(
+                    side: const BorderSide(color: AppColors.danger),
+                    padding: EdgeInsets.symmetric(
+                      horizontal: btnPadH,
+                      vertical: 0,
+                    ),
+                    minimumSize: Size(0, btnHeight),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
                 ),
               ),
           ],
         ),
-
         if (validationErrorText != null) ...[
           SizedBox(height: (6.0 * scale).clamp(4.0, 8.0)),
           Row(
@@ -1180,6 +1134,89 @@ class _CompanyPairSectionState extends State<_CompanyPairSection> {
         ],
       ],
     );
+
+    final middleSection = LayoutBuilder(
+      builder: (context, constraints) {
+        final sideBySide = constraints.maxWidth >= 460;
+        if (sideBySide) {
+          return IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SizedBox(width: logoColWidth, child: logoPanel),
+                SizedBox(width: (14.0 * scale).clamp(8.0, 16.0)),
+                Expanded(child: rightFieldsBlock),
+              ],
+            ),
+          );
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            rightFieldsBlock,
+            const SizedBox(height: 14),
+            logoPanel,
+          ],
+        );
+      },
+    );
+
+    final businessNameField = TextField(
+      controller: _nameCtrl,
+      enabled: isBusinessNameEditable,
+      style: TextStyle(fontSize: inputFont, color: AppColors.textDark),
+      decoration: _scaledDecoration(
+        labelText: 'Business Name*',
+        hintText: 'Enter clinic or business name',
+        scale: scale,
+        suffixIcon: isBusinessNameEditable
+            ? null
+            : Tooltip(
+                message:
+                    'Locked — only the Constant Admin can edit Business Name',
+                child: Icon(
+                  Icons.lock_outline_rounded,
+                  size: (17.0 * scale).clamp(14.0, 18.0),
+                  color: AppColors.mutedGold,
+                ),
+              ),
+      ),
+    );
+
+    final businessAddressField = TextField(
+      controller: _addressCtrl,
+      maxLines: scale < 0.80 ? 1 : 2,
+      style: TextStyle(fontSize: inputFont, color: AppColors.textDark),
+      decoration: _scaledDecoration(
+        labelText: 'Business Address*',
+        hintText: 'Street, locality, city, state',
+        scale: scale,
+      ),
+    );
+
+    final formBody = widget.isDesktopFit
+        ? Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              businessNameField,
+              businessAddressField,
+              middleSection,
+              bottomActionSection,
+            ],
+          )
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              businessNameField,
+              SizedBox(height: subRowGap),
+              businessAddressField,
+              SizedBox(height: subRowGap),
+              middleSection,
+              SizedBox(height: subRowGap + 6),
+              bottomActionSection,
+            ],
+          );
 
     return Container(
       decoration: AppDecorations.accentCard(
@@ -1239,146 +1276,164 @@ class _CompanyPairSectionState extends State<_CompanyPairSection> {
 
   Widget _buildTile2Card(CompanyModel company, {required double scale}) {
     final double headerPadH = (16.0 * scale).clamp(10.0, 16.0);
-    final double headerPadV = (11.0 * scale).clamp(6.0, 12.0);
+    final double headerPadV = (11.0 * scale).clamp(7.0, 12.0);
     final double headerFont = (14.5 * scale).clamp(11.5, 15.0);
-    final double bodyPad = (16.0 * scale).clamp(8.0, 18.0);
-    final double rowGap = (10.0 * scale).clamp(5.0, 11.0);
-    final double colGap = (10.0 * scale).clamp(6.0, 10.0);
+    final double bodyPad = (18.0 * scale).clamp(10.0, 20.0);
+    final double mobileRowGap = (12.0 * scale).clamp(8.0, 14.0);
+    final double colGap = (10.0 * scale).clamp(7.0, 12.0);
     final double inputFont = (13.0 * scale).clamp(10.0, 13.5);
     final double btnFont = (13.0 * scale).clamp(10.5, 14.0);
-    final double btnPadH = (16.0 * scale).clamp(10.0, 18.0);
-    final double btnPadV = (11.0 * scale).clamp(6.0, 13.0);
+    final double btnHeight = (40.0 * scale).clamp(30.0, 42.0);
+    final double btnPadH = (18.0 * scale).clamp(12.0, 20.0);
 
-    final tile2Body = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(
-          'Only emails listed below can handle the roles of this Company when logged in',
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            fontSize: (12.0 * scale).clamp(9.5, 12.5),
-            color: AppColors.textMuted,
-            height: 1.35,
+    final subtitleWidget = Text(
+      'Only emails listed below can handle the roles of this Company when logged in',
+      maxLines: 2,
+      overflow: TextOverflow.ellipsis,
+      style: TextStyle(
+        fontSize: (12.5 * scale).clamp(9.5, 13.0),
+        color: AppColors.textMuted,
+        height: 1.35,
+      ),
+    );
+
+    final adminRow = _buildRoleRow(
+      colGap: colGap,
+      emailField: TextFormField(
+        initialValue: company.adminEmail.isNotEmpty
+            ? company.adminEmail
+            : widget.appState.userEmail,
+        enabled: false,
+        style: TextStyle(fontSize: inputFont, color: AppColors.textMuted),
+        decoration: _scaledDecoration(
+          labelText: 'Email Id. 1 (Admin)',
+          scale: scale,
+          suffixIcon: Icon(
+            Icons.verified_user_rounded,
+            size: (15.0 * scale).clamp(13.0, 16.0),
+            color: AppColors.mutedGold,
           ),
         ),
-        SizedBox(height: (12.0 * scale).clamp(6.0, 14.0)),
+      ),
+      roleField: TextFormField(
+        initialValue: 'Admin',
+        enabled: false,
+        style: TextStyle(fontSize: inputFont, color: AppColors.textMuted),
+        decoration: _scaledDecoration(
+          labelText: 'Role',
+          scale: scale,
+        ),
+      ),
+    );
 
-        // Row 1: Pre-filled & Disabled Constant Admin
+    final List<Widget> staffRows = [];
+    for (int i = 0; i < 4; i++) {
+      staffRows.add(
         _buildRoleRow(
           colGap: colGap,
-          emailField: TextFormField(
-            initialValue: company.adminEmail.isNotEmpty
-                ? company.adminEmail
-                : widget.appState.userEmail,
-            enabled: false,
-            style: TextStyle(fontSize: inputFont, color: AppColors.textMuted),
+          emailField: TextField(
+            controller: _staffEmailCtrls[i],
+            keyboardType: TextInputType.emailAddress,
+            style: TextStyle(fontSize: inputFont, color: AppColors.textDark),
             decoration: _scaledDecoration(
-              labelText: 'Email Id. 1 (Admin)',
+              labelText: 'Email Id. ${i + 2}',
+              hintText: 'staff@example.com',
+              alwaysFloat: false,
               scale: scale,
-              suffixIcon: Icon(
-                Icons.verified_user_rounded,
-                size: (15.0 * scale).clamp(13.0, 16.0),
-                color: AppColors.mutedGold,
-              ),
             ),
           ),
-          roleField: TextFormField(
-            initialValue: 'Admin',
-            enabled: false,
-            style: TextStyle(fontSize: inputFont, color: AppColors.textMuted),
+          roleField: InputDecorator(
+            isEmpty: _staffRoles[i] == null,
             decoration: _scaledDecoration(
               labelText: 'Role',
+              alwaysFloat: false,
+              isDropdown: true,
               scale: scale,
             ),
-          ),
-        ),
-        SizedBox(height: rowGap),
-
-        // Rows 2-5: Up to 4 staff emails + Role dropdown
-        for (int i = 0; i < 4; i++) ...[
-          _buildRoleRow(
-            colGap: colGap,
-            emailField: TextField(
-              controller: _staffEmailCtrls[i],
-              keyboardType: TextInputType.emailAddress,
-              style: TextStyle(fontSize: inputFont, color: AppColors.textDark),
-              decoration: _scaledDecoration(
-                labelText: 'Email Id. ${i + 2}',
-                hintText: 'staff@example.com',
-                alwaysFloat: false,
-                scale: scale,
-              ),
-            ),
-            roleField: InputDecorator(
-              isEmpty: _staffRoles[i] == null,
-              decoration: _scaledDecoration(
-                labelText: 'Role',
-                alwaysFloat: false,
-                scale: scale,
-              ),
-              child: DropdownButtonHideUnderline(
-                child: DropdownButton<String>(
-                  value: _staffRoles[i],
-                  isExpanded: true,
-                  isDense: true,
-                  dropdownColor: AppColors.backgroundCream,
-                  icon: Icon(
-                    Icons.arrow_drop_down_rounded,
-                    size: (19.0 * scale).clamp(15.0, 21.0),
-                    color: AppColors.primaryTeal,
-                  ),
-                  items: kStaffRoles
-                      .map(
-                        (role) => _StringMenuItem(
-                          value: role,
-                          child: Text(
-                            role,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: inputFont,
-                              color: AppColors.textDark,
-                            ),
+            child: DropdownButtonHideUnderline(
+              child: DropdownButton<String>(
+                value: _staffRoles[i],
+                isExpanded: true,
+                isDense: true,
+                dropdownColor: AppColors.backgroundCream,
+                icon: Icon(
+                  Icons.arrow_drop_down_rounded,
+                  size: (19.0 * scale).clamp(15.0, 21.0),
+                  color: AppColors.primaryTeal,
+                ),
+                items: kStaffRoles
+                    .map(
+                      (role) => _StringMenuItem(
+                        value: role,
+                        child: Text(
+                          role,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: inputFont,
+                            color: AppColors.textDark,
                           ),
                         ),
-                      )
-                      .toList(),
-                  onChanged: (val) {
-                    setState(() => _staffRoles[i] = val);
-                  },
-                ),
+                      ),
+                    )
+                    .toList(),
+                onChanged: (val) {
+                  setState(() => _staffRoles[i] = val);
+                },
               ),
-            ),
-          ),
-          if (i < 3) SizedBox(height: rowGap),
-        ],
-
-        if (widget.isDesktopFit)
-          const Spacer()
-        else
-          SizedBox(height: rowGap + 6),
-
-        Align(
-          alignment: Alignment.centerRight,
-          child: ElevatedButton.icon(
-            onPressed: _savingTile2 ? null : _saveTile2Roles,
-            icon: Icon(
-              Icons.group_add_outlined,
-              size: (17.0 * scale).clamp(14.0, 18.0),
-            ),
-            label: Text('Assign Role', style: TextStyle(fontSize: btnFont)),
-            style: ElevatedButton.styleFrom(
-              padding: EdgeInsets.symmetric(
-                horizontal: btnPadH,
-                vertical: btnPadV,
-              ),
-              minimumSize: Size.zero,
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             ),
           ),
         ),
-      ],
+      );
+    }
+
+    final assignButtonRow = Align(
+      alignment: Alignment.centerRight,
+      child: SizedBox(
+        height: btnHeight,
+        child: ElevatedButton.icon(
+          onPressed: _savingTile2 ? null : _saveTile2Roles,
+          icon: Icon(
+            Icons.group_add_outlined,
+            size: (17.0 * scale).clamp(14.0, 18.0),
+          ),
+          label: Text('Assign Role', style: TextStyle(fontSize: btnFont)),
+          style: ElevatedButton.styleFrom(
+            padding: EdgeInsets.symmetric(
+              horizontal: btnPadH,
+              vertical: 0,
+            ),
+            minimumSize: Size(0, btnHeight),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          ),
+        ),
+      ),
     );
+
+    final tile2Body = widget.isDesktopFit
+        ? Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              subtitleWidget,
+              adminRow,
+              ...staffRows,
+              assignButtonRow,
+            ],
+          )
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              subtitleWidget,
+              SizedBox(height: mobileRowGap),
+              adminRow,
+              for (final row in staffRows) ...[
+                SizedBox(height: mobileRowGap),
+                row,
+              ],
+              SizedBox(height: mobileRowGap + 6),
+              assignButtonRow,
+            ],
+          );
 
     return Container(
       decoration: AppDecorations.accentCard(
@@ -1453,7 +1508,6 @@ class _CompanyPairSectionState extends State<_CompanyPairSection> {
   }
 }
 
-/// Restricts GST Number input strictly to uppercase alphanumeric characters up to [maxLength].
 class _AlphanumericUpperFormatter extends TextInputFormatter {
   final int maxLength;
 
@@ -1475,7 +1529,6 @@ class _AlphanumericUpperFormatter extends TextInputFormatter {
   }
 }
 
-/// Type-to-filter alphabetical Country Selector Dialog
 class _SearchableCountryDialog extends StatefulWidget {
   final String? selectedCountry;
 
